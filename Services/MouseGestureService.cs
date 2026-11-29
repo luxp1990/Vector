@@ -211,6 +211,11 @@ public sealed class MouseGestureService : IMouseGestureService
             DetachHook();
             Volatile.Write(ref _threadId, 0);
             Volatile.Write(ref _running, 0);
+            lock (_lifecycleLock)
+            {
+                if (Thread.CurrentThread == _thread)
+                    _thread = null;
+            }
         }
     }
 

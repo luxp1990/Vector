@@ -314,7 +314,6 @@ public sealed class McpPipeServerService : IMcpPipeServerService
     private McpServerOptions CreateServerOptions()
     {
         var version = typeof(McpPipeServerService).Assembly.GetName().Version?.ToString(3) ?? "2.0.3";
-        var settings = _controller.Settings;
 
         var tools = new McpServerPrimitiveCollection<McpServerTool>
         {
@@ -350,12 +349,8 @@ public sealed class McpPipeServerService : IMcpPipeServerService
                     Destructive = false,
                     Idempotent = true,
                     OpenWorld = false
-                })
-        };
-
-        if (settings.McpAllowWrites)
-        {
-            tools.Add(McpServerTool.Create(
+                }),
+            McpServerTool.Create(
                 (
                     [Description("MCP access token configured in Vector settings.")] string token,
                     [Description("Hotkey combination, e.g. 'Ctrl+Alt+N'.")] string key,
@@ -374,9 +369,8 @@ public sealed class McpPipeServerService : IMcpPipeServerService
                     Destructive = false,
                     Idempotent = false,
                     OpenWorld = false
-                }));
-
-            tools.Add(McpServerTool.Create(
+                }),
+            McpServerTool.Create(
                 (
                     [Description("MCP access token configured in Vector settings.")] string token,
                     [Description("0-based shortcut index from list_shortcuts.")] int index,
@@ -396,9 +390,8 @@ public sealed class McpPipeServerService : IMcpPipeServerService
                     Destructive = true,
                     Idempotent = true,
                     OpenWorld = false
-                }));
-
-            tools.Add(McpServerTool.Create(
+                }),
+            McpServerTool.Create(
                 (
                     [Description("MCP access token configured in Vector settings.")] string token,
                     [Description("0-based shortcut index from list_shortcuts.")] int index,
@@ -412,9 +405,8 @@ public sealed class McpPipeServerService : IMcpPipeServerService
                     Destructive = true,
                     Idempotent = false,
                     OpenWorld = false
-                }));
-
-            tools.Add(McpServerTool.Create(
+                }),
+            McpServerTool.Create(
                 (
                     [Description("MCP access token configured in Vector settings.")] string token,
                     [Description("True to enable hotkey listening, false to pause.")] bool enabled,
@@ -428,9 +420,8 @@ public sealed class McpPipeServerService : IMcpPipeServerService
                     Destructive = false,
                     Idempotent = true,
                     OpenWorld = false
-                }));
-
-            tools.Add(McpServerTool.Create(
+                }),
+            McpServerTool.Create(
                 (
                     [Description("MCP access token configured in Vector settings.")] string token,
                     [Description("Vector configuration JSON string (same schema as export_config).")] string json,
@@ -444,12 +435,8 @@ public sealed class McpPipeServerService : IMcpPipeServerService
                     Destructive = true,
                     Idempotent = true,
                     OpenWorld = false
-                }));
-        }
-
-        if (settings.McpAllowExecute)
-        {
-            tools.Add(McpServerTool.Create(
+                }),
+            McpServerTool.Create(
                 (
                     [Description("MCP access token configured in Vector settings.")] string token,
                     [Description("0-based shortcut index from list_shortcuts (optional if key is provided).")] int? index,
@@ -464,8 +451,8 @@ public sealed class McpPipeServerService : IMcpPipeServerService
                     Destructive = true,
                     Idempotent = false,
                     OpenWorld = true
-                }));
-        }
+                })
+        };
 
         return new McpServerOptions
         {

@@ -56,9 +56,9 @@ public class SettingsService : ISettingsService
         bool lockAcquired = false;
         try
         {
-            var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
             await _saveLock.WaitAsync(ct);
             lockAcquired = true;
+            var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
             temporaryPath = _configPath + ".tmp";
             await File.WriteAllTextAsync(temporaryPath, json, ct);
             File.Move(temporaryPath, _configPath, overwrite: true);

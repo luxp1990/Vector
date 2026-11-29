@@ -144,10 +144,16 @@ public partial class MainWindow : Window
     private void OnControllerShortcutsChanged(object? sender, EventArgs e)
     {
         if (Dispatcher == null || Dispatcher.HasShutdownStarted) return;
-        if (Dispatcher.CheckAccess())
+        void Sync()
+        {
+            if (_editingIndex >= 0)
+                BtnCancelEdit_Click(null!, null!);
             RefreshListView();
+        }
+        if (Dispatcher.CheckAccess())
+            Sync();
         else
-            Dispatcher.BeginInvoke(new Action(RefreshListView));
+            Dispatcher.BeginInvoke(new Action(Sync));
     }
 
     private void OnControllerListeningChanged(object? sender, EventArgs e)
@@ -1118,8 +1124,9 @@ public partial class MainWindow : Window
         ShortcutOperationResult result;
         if (_editingIndex >= 0)
         {
-            var oldCfg = _controller.Settings.LocalShortcuts[_editingIndex];
-            result = await _controller.UpdateShortcutAsync(_editingIndex, cfg);
+            int editingIndex = _editingIndex;
+            var oldCfg = _controller.Settings.LocalShortcuts[editingIndex];
+            result = await _controller.UpdateShortcutAsync(editingIndex, cfg);
             if (!result.Success)
             {
                 if (result.ErrorTitle != null)
@@ -1133,7 +1140,7 @@ public partial class MainWindow : Window
             {
                 int origIdx = _originalOrder.IndexOf(oldCfg);
                 if (origIdx >= 0)
-                    _originalOrder[origIdx] = _controller.Settings.LocalShortcuts[_editingIndex];
+                    _originalOrder[origIdx] = _controller.Settings.LocalShortcuts[editingIndex];
                 else
                     _originalOrder = null;
             }
