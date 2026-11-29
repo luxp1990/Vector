@@ -273,7 +273,7 @@ public partial class App : System.Windows.Application
         }
     }
 
-    protected override async void OnExit(System.Windows.ExitEventArgs e)
+    protected override void OnExit(System.Windows.ExitEventArgs e)
     {
         // ✅ 1.0.2: 释放 EventWaitHandle，否则下次启动 OpenExisting 会抛 AbandonedMutexException
         // 也可能挂住 WaitOne 线程。Set 一下让监听线程自然退出，再 Dispose。
@@ -297,16 +297,30 @@ public partial class App : System.Windows.Application
 
         if (_host != null)
         {
+            var host = _host;
+            _host = null;
             try
             {
-                var mcpServer = _host.Services.GetService<IMcpPipeServerService>();
-                if (mcpServer != null)
-                    await mcpServer.StopAsync();
+                Task.Run(async () =>
+                {
+                    try
+                    {
+                        var mcpServer = host.Services.GetService<IMcpPipeServerService>();
+                        if (mcpServer != null)
+                            await mcpServer.StopAsync().ConfigureAwait(false);
+                    }
+                    catch { }
+
+                    await host.StopAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                }).Wait(TimeSpan.FromSeconds(5));
             }
             catch { }
 
-            await _host.StopAsync(TimeSpan.FromSeconds(5));
-            _host.Dispose();
+            try
+            {
+                host.Dispose();
+            }
+            catch { }
         }
         base.OnExit(e);
     }
