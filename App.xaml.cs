@@ -90,8 +90,25 @@ public partial class App : System.Windows.Application
             Debug.WriteLine("[Vector] UAC 提权失败或被用户取消，继续以普通权限运行");
         }
 
-        // 单例锁
-        _singleInstanceMutex = new Mutex(true, MUTEX_NAME, out bool createdNew);
+        // 单例锁：提权重启（--elevated）时旧进程可能尚未完成 OnExit 释放互斥锁，短暂轮询等待其退出
+        bool isElevationRestart = Array.Exists(e.Args, a => a == ELEVATION_FLAG);
+        bool createdNew = false;
+        Mutex? acquiredMutex = null;
+        long deadline = isElevationRestart ? Environment.TickCount64 + 5000 : 0;
+        while (true)
+        {
+            var candidate = new Mutex(true, MUTEX_NAME, out createdNew);
+            if (createdNew)
+            {
+                acquiredMutex = candidate;
+                break;
+            }
+            candidate.Dispose();
+            if (!isElevationRestart || Environment.TickCount64 >= deadline)
+                break;
+            await Task.Delay(100);
+        }
+        _singleInstanceMutex = acquiredMutex;
         if (!createdNew)
         {
             // ✅ 1.0.2: 旧实例已存在 —— 通过命名 EventWaitHandle 通知它，
