@@ -63,10 +63,9 @@
 | `Vector-v2.1.0-win-x64-light.zip` | **轻量版** (`framework-dependent`) | 需预装 **.NET 8 Desktop Runtime (x64)** | 依赖系统运行时，体积显著更小 |
 
 <a id="ai-agent-install-zh"></a>
-<details>
-<summary>🤖 让 AI Agent 帮你选型、安装部署并接入 MCP（点击展开复制 Prompt）</summary>
+#### 🤖 AI Agent 一键安装与 MCP 接入 Prompt
 
-将以下提示词发送给支持终端/文件操作的 AI Agent（如 Antigravity、Claude Code、Codex、Cursor 等），它会自动检测你的 `.NET 8 Desktop Runtime` 环境、推荐最合适的版本、完成下载部署，并可选帮你配置好 MCP 接入：
+将以下提示词直接复制发送给支持终端/文件操作的 AI Agent（如 Antigravity、Claude Code、Codex、Cursor 等），它会自动检测你的 `.NET 8 Desktop Runtime` 环境、推荐最合适的版本、完成下载部署，并可选帮你配置好 MCP 接入：
 
 ````markdown
 请帮我在当前 Windows 电脑上选择、下载、部署开源项目 **Vector**（`https://github.com/luxp1990/Vector`），并按需为我配置好 **MCP 接入**。
@@ -117,8 +116,6 @@ Vector 内置命名管道 MCP 服务端（`Vector.Mcp`，仅限当前用户 SID�
 ### 5. 完成汇报
 最后简明告知我：安装路径、配置/日志目录（`%AppData%\Vector\`）、MCP 接入状态，以及常用默认操作（程序启动后常驻系统托盘，按住鼠标右键逆时针画框即可手势贴图）。
 ````
-
-</details>
 
 ---
 
@@ -268,10 +265,9 @@ Download the single-file portable package from [Releases](https://github.com/lux
 | `Vector-v2.1.0-win-x64-light.zip` | **Light** (`framework-dependent`) | **.NET 8 Desktop Runtime (x64)** | Significantly smaller download size |
 
 <a id="ai-agent-install-en"></a>
-<details>
-<summary>🤖 Let an AI Agent choose, install, and configure MCP for you (Click to copy prompt)</summary>
+#### 🤖 AI Agent Install & MCP Setup Prompt
 
-Paste this prompt into any terminal-capable AI agent (e.g., Antigravity, Claude Code, Codex, Cursor). It will inspect your `.NET 8 Desktop Runtime`, recommend the right package, deploy Vector, and optionally wire up MCP integration:
+Copy and paste this prompt into any terminal-capable AI agent (e.g., Antigravity, Claude Code, Codex, Cursor). It will inspect your `.NET 8 Desktop Runtime`, recommend the right package, deploy Vector, and optionally wire up MCP integration:
 
 ````markdown
 Help me choose, download, and deploy **Vector** (`https://github.com/luxp1990/Vector`) on this Windows machine, and optionally configure **MCP integration**.
@@ -322,8 +318,6 @@ Vector includes a built-in named-pipe MCP server (`Vector.Mcp`, scoped to the cu
 ### 5. Summary
 Summarize the install path, config/logs folder (`%AppData%\Vector\`), MCP setup status, and basic usage (runs in the system tray; hold right mouse button and draw a box counterclockwise to pin any screen region).
 ````
-
-</details>
 
 ---
 
