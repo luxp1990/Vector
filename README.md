@@ -29,6 +29,8 @@
 
 基于 **.NET 8 (WPF) + WinForms NotifyIcon** 原生构建，单进程运行、无外部依赖，支持**简体中文 / English**、**深色 / 浅色主题**以及**响应式窄屏布局**，同时内置 **Model Context Protocol (MCP)** 命名管道服务。
 
+![Vector 主界面](Resources/main_ui.png)
+
 ---
 
 ### 🎯 核心玩法：鼠标手势贴图
@@ -170,6 +172,8 @@ So I built **Vector** — a lightweight Windows tray utility focused on doing ju
 - **One-stroke mouse gesture pinning**: **Hold the right mouse button and draw a box counterclockwise** — release it, and the enclosed region immediately becomes a topmost floating pin in place.
 
 Built natively on **.NET 8 (WPF) + WinForms NotifyIcon** as a single self-contained process with **Simplified Chinese / English** UI, **Dark / Light** themes, a **responsive narrow-window layout**, and an integrated **Model Context Protocol (MCP)** named-pipe server.
+
+![Vector Main UI](Resources/main_ui.png)
 
 ---
 
