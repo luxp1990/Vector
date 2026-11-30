@@ -59,6 +59,43 @@
 | `Vector-v2.1.0-win-x64.zip` | **默认完整版** (`self-contained`) | 无需预装 .NET | 内置 .NET 8 运行时，开箱即用 |
 | `Vector-v2.1.0-win-x64-light.zip` | **轻量版** (`framework-dependent`) | 需预装 **.NET 8 Desktop Runtime (x64)** | 依赖系统运行时，体积显著更小 |
 
+<details>
+<summary>🤖 让 AI Agent 帮你选型并自动安装部署（点击展开复制 Prompt）</summary>
+
+将以下提示词发送给支持终端/文件操作的 AI Agent（如 Antigravity、Claude Code、Codex、Cursor 等），它会自动检测你的 `.NET 8 Desktop Runtime` 环境、推荐最合适的版本并完成下载部署：
+
+````markdown
+请帮我在当前 Windows 电脑上选择、下载并部署开源项目 **Vector**（`https://github.com/luxp1990/Vector`）。
+
+### 1. 环境检测（先检查再推荐）
+请先通过终端执行检查，不要猜测：
+1. 确认系统为 **Windows x64**（Vector 仅支持 Windows x64）。
+2. 检查是否已安装 **.NET 8 Desktop Runtime (x64)**：
+   - 运行 `dotnet --list-runtimes`，查看输出中是否包含 `Microsoft.WindowsDesktop.App 8.`（注意：仅有 `Microsoft.NETCore.App 8.` 不够，WPF 需要 `WindowsDesktop` 运行时）。
+   - 如果 `dotnet` 命令不存在，也可检查 `C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App\` 下是否存在 `8.*` 目录。
+
+### 2. 版本选择建议（向我确认）
+根据检测结果，向我清晰对比并推荐以下两个**单文件绿色版**（均无需安装向导，解压后仅一个 `Vector.exe`，配置与日志保存在 `%AppData%\Vector\`）：
+- **默认完整版（`Vector-v*-win-x64.zip`，约 68 MB）**：内置 .NET 8 运行时，无需预装任何环境，开箱即用。
+  - 👉 **未检测到 .NET 8 Desktop Runtime 时优先推荐此版本**。
+- **轻量版（`Vector-v*-win-x64-light.zip`，约 1.8 MB）**：体积小巧，依赖系统已安装的 .NET 8 Desktop Runtime (x64)。
+  - 👉 **已检测到 .NET 8 Desktop Runtime 时优先推荐此版本**（若未安装但我想用轻量版，可先用 `winget install Microsoft.DotNet.DesktopRuntime.8` 安装运行时）。
+
+在开始下载前，请先向我确认：
+1. 选择 **完整版** 还是 **轻量版**；
+2. 解压放置目录（默认建议 `%LocalAppData%\Programs\Vector` 或用户指定的工具目录，避免放进临时目录）；
+3. 是否需要创建 **桌面快捷方式 / 开始菜单快捷方式**，以及是否需要配置 **开机自启** 或 **MCP 接入（`Vector.exe --mcp-bridge`）**。
+
+### 3. 自动下载与部署
+确认后，请自动完成以下操作：
+1. 通过 GitHub API（`https://api.github.com/repos/luxp1990/Vector/releases/latest`）或 `gh release download -R luxp1990/Vector` 获取最新 Release 资产，下载对应 `.zip` 包（若网络受限，提示我或使用镜像后再继续）。
+2. 将压缩包解压到目标目录，确认 `Vector.exe` 存在并清理临时压缩包。
+3. 按我的选择创建快捷方式，并启动 `Vector.exe`。
+4. 最后简明告知我：安装路径、配置/日志目录（`%AppData%\Vector\`）、以及常用默认操作（程序启动后常驻系统托盘，按住鼠标右键逆时针画框即可手势贴图）。
+````
+
+</details>
+
 ---
 
 ### ✨ 核心特性
@@ -202,6 +239,43 @@ Download the single-file portable package from [Releases](https://github.com/lux
 | :--- | :--- | :--- | :--- |
 | `Vector-v2.1.0-win-x64.zip` | **Default Full** (`self-contained`) | None | Bundles .NET 8 runtime; ready to run out of the box |
 | `Vector-v2.1.0-win-x64-light.zip` | **Light** (`framework-dependent`) | **.NET 8 Desktop Runtime (x64)** | Significantly smaller download size |
+
+<details>
+<summary>🤖 Let an AI Agent choose & install Vector for you (Click to copy prompt)</summary>
+
+Paste this prompt into any terminal-capable AI agent (e.g., Antigravity, Claude Code, Codex, Cursor). It will inspect your `.NET 8 Desktop Runtime`, recommend the right package, and deploy it for you:
+
+````markdown
+Help me choose, download, and deploy **Vector** (`https://github.com/luxp1990/Vector`) on this Windows machine.
+
+### 1. Environment Check (Inspect First)
+Run terminal checks before making recommendations:
+1. Verify the OS is **Windows x64** (Vector only supports Windows x64).
+2. Check whether **.NET 8 Desktop Runtime (x64)** is installed:
+   - Run `dotnet --list-runtimes` and look for `Microsoft.WindowsDesktop.App 8.` (note: `Microsoft.NETCore.App 8.` alone is not enough for WPF).
+   - If `dotnet` is not on PATH, also check `C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App\` for an `8.*` folder.
+
+### 2. Version Recommendation (Confirm with Me)
+Based on the check, compare and recommend one of the two **single-file portable builds** (no installer wizard; each zip extracts to a single `Vector.exe`, with config/logs stored in `%AppData%\Vector\`):
+- **Default Full (`Vector-v*-win-x64.zip`, ~68 MB)**: Self-contained with .NET 8 runtime bundled; ready to run out of the box.
+  - 👉 **Recommend this if `.NET 8 Desktop Runtime` is NOT detected**.
+- **Light (`Vector-v*-win-x64-light.zip`, ~1.8 MB)**: Much smaller download; requires `.NET 8 Desktop Runtime (x64)`.
+  - 👉 **Recommend this if `.NET 8 Desktop Runtime` IS detected** (or offer to install it via `winget install Microsoft.DotNet.DesktopRuntime.8`).
+
+Before downloading, ask me to confirm:
+1. **Full** or **Light** build;
+2. Target directory (suggest `%LocalAppData%\Programs\Vector` or a user-chosen tools folder);
+3. Whether to create **Desktop / Start Menu shortcuts**, enable **launch on startup**, or configure **MCP (`Vector.exe --mcp-bridge`)**.
+
+### 3. Download & Deploy
+Once confirmed:
+1. Fetch the latest release from `https://api.github.com/repos/luxp1990/Vector/releases/latest` (or `gh release download -R luxp1990/Vector`) and download the chosen `.zip` asset.
+2. Extract `Vector.exe` into the target directory and remove the temporary `.zip`.
+3. Create any requested shortcuts and launch `Vector.exe`.
+4. Summarize the install path, config/logs folder (`%AppData%\Vector\`), and basic usage (runs in the system tray; hold right mouse button and draw a box counterclockwise to pin any screen region).
+````
+
+</details>
 
 ---
 
