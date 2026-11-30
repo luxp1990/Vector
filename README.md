@@ -11,6 +11,9 @@
 
 <a id="中文说明"></a>
 
+> [!TIP]
+> **懒得手动挑版本、解压、配 MCP？** 你可以直接复制下方的 [🤖 AI Agent 一键安装与 MCP 接入 Prompt](#ai-agent-install-zh) 发给你的 AI 编程助手（Antigravity / Claude Code / Codex / Cursor 等），让它自动检测本机 `.NET 8` 环境、下载部署并完成 MCP 配置！
+
 > 如果你受够了每次打开常用工具都要在一堆图标和窗口里来回翻找，或者只是想把一段报错、一张参考图临时钉在屏幕最前面却要按好几步截图再贴图，不妨试试 **Vector**。
 
 ---
@@ -59,13 +62,14 @@
 | `Vector-v2.1.0-win-x64.zip` | **默认完整版** (`self-contained`) | 无需预装 .NET | 内置 .NET 8 运行时，开箱即用 |
 | `Vector-v2.1.0-win-x64-light.zip` | **轻量版** (`framework-dependent`) | 需预装 **.NET 8 Desktop Runtime (x64)** | 依赖系统运行时，体积显著更小 |
 
+<a id="ai-agent-install-zh"></a>
 <details>
-<summary>🤖 让 AI Agent 帮你选型并自动安装部署（点击展开复制 Prompt）</summary>
+<summary>🤖 让 AI Agent 帮你选型、安装部署并接入 MCP（点击展开复制 Prompt）</summary>
 
-将以下提示词发送给支持终端/文件操作的 AI Agent（如 Antigravity、Claude Code、Codex、Cursor 等），它会自动检测你的 `.NET 8 Desktop Runtime` 环境、推荐最合适的版本并完成下载部署：
+将以下提示词发送给支持终端/文件操作的 AI Agent（如 Antigravity、Claude Code、Codex、Cursor 等），它会自动检测你的 `.NET 8 Desktop Runtime` 环境、推荐最合适的版本、完成下载部署，并可选帮你配置好 MCP 接入：
 
 ````markdown
-请帮我在当前 Windows 电脑上选择、下载并部署开源项目 **Vector**（`https://github.com/luxp1990/Vector`）。
+请帮我在当前 Windows 电脑上选择、下载、部署开源项目 **Vector**（`https://github.com/luxp1990/Vector`），并按需为我配置好 **MCP 接入**。
 
 ### 1. 环境检测（先检查再推荐）
 请先通过终端执行检查，不要猜测：
@@ -74,24 +78,44 @@
    - 运行 `dotnet --list-runtimes`，查看输出中是否包含 `Microsoft.WindowsDesktop.App 8.`（注意：仅有 `Microsoft.NETCore.App 8.` 不够，WPF 需要 `WindowsDesktop` 运行时）。
    - 如果 `dotnet` 命令不存在，也可检查 `C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App\` 下是否存在 `8.*` 目录。
 
-### 2. 版本选择建议（向我确认）
+### 2. 版本选择与选项确认（先问我再执行）
 根据检测结果，向我清晰对比并推荐以下两个**单文件绿色版**（均无需安装向导，解压后仅一个 `Vector.exe`，配置与日志保存在 `%AppData%\Vector\`）：
 - **默认完整版（`Vector-v*-win-x64.zip`，约 68 MB）**：内置 .NET 8 运行时，无需预装任何环境，开箱即用。
   - 👉 **未检测到 .NET 8 Desktop Runtime 时优先推荐此版本**。
 - **轻量版（`Vector-v*-win-x64-light.zip`，约 1.8 MB）**：体积小巧，依赖系统已安装的 .NET 8 Desktop Runtime (x64)。
   - 👉 **已检测到 .NET 8 Desktop Runtime 时优先推荐此版本**（若未安装但我想用轻量版，可先用 `winget install Microsoft.DotNet.DesktopRuntime.8` 安装运行时）。
 
-在开始下载前，请先向我确认：
+在开始下载前，请向我确认：
 1. 选择 **完整版** 还是 **轻量版**；
 2. 解压放置目录（默认建议 `%LocalAppData%\Programs\Vector` 或用户指定的工具目录，避免放进临时目录）；
-3. 是否需要创建 **桌面快捷方式 / 开始菜单快捷方式**，以及是否需要配置 **开机自启** 或 **MCP 接入（`Vector.exe --mcp-bridge`）**。
+3. 是否需要创建 **桌面 / 开始菜单快捷方式** 或 **开机自启**；
+4. 是否需要顺便为我配置 **MCP 接入**（让当前 AI 客户端可以通过 MCP 管理 Vector 快捷键）。
 
 ### 3. 自动下载与部署
 确认后，请自动完成以下操作：
 1. 通过 GitHub API（`https://api.github.com/repos/luxp1990/Vector/releases/latest`）或 `gh release download -R luxp1990/Vector` 获取最新 Release 资产，下载对应 `.zip` 包（若网络受限，提示我或使用镜像后再继续）。
 2. 将压缩包解压到目标目录，确认 `Vector.exe` 存在并清理临时压缩包。
 3. 按我的选择创建快捷方式，并启动 `Vector.exe`。
-4. 最后简明告知我：安装路径、配置/日志目录（`%AppData%\Vector\`）、以及常用默认操作（程序启动后常驻系统托盘，按住鼠标右键逆时针画框即可手势贴图）。
+
+### 4. 配置 MCP 接入（如我选择开启）
+Vector 内置命名管道 MCP 服务端（`Vector.Mcp`，仅限当前用户 SID）与 stdio 桥接模式（`Vector.exe --mcp-bridge`），**默认全关**：
+1. 请帮我在当前使用的 AI 客户端（如 Antigravity / Claude Desktop / Cursor / Codex 等）的 MCP 配置文件中添加如下服务（将路径替换为实际安装路径）：
+   ```json
+   {
+     "mcpServers": {
+       "vector": {
+         "type": "stdio",
+         "command": "<目标安装目录>\\Vector.exe",
+         "args": ["--mcp-bridge"]
+       }
+     }
+   }
+   ```
+2. 提醒我在 Vector 主界面的 **设置面板** 中手动开启 **MCP 命名管道服务**（`McpEnabled`）；如果需要 AI 增删改快捷键或执行目标，按需开启 `McpAllowWrites` / `McpAllowExecute` 并在设置中复制 `McpToken`。
+3. 如客户端支持热加载或需重启生效，提示我重启/刷新 MCP 连接，并尝试调用 `get_status` 或 `list_shortcuts` 验证连通性。
+
+### 5. 完成汇报
+最后简明告知我：安装路径、配置/日志目录（`%AppData%\Vector\`）、MCP 接入状态，以及常用默认操作（程序启动后常驻系统托盘，按住鼠标右键逆时针画框即可手势贴图）。
 ````
 
 </details>
@@ -192,6 +216,9 @@ python tests\run_all.py
 
 <a id="english"></a>
 
+> [!TIP]
+> **Want an AI Agent to handle setup for you?** Copy the [🤖 AI Agent Install & MCP Setup Prompt](#ai-agent-install-en) below into your AI coding assistant (Antigravity, Claude Code, Codex, Cursor, etc.) to automatically check your `.NET 8` runtime, download & deploy Vector, and configure MCP integration!
+
 > Tired of digging through desktop icons and cluttered windows just to launch your daily tools, or going through multiple shortcuts just to pin an error snippet or reference chart on top of your screen? Give **Vector** a try.
 
 ---
@@ -240,13 +267,14 @@ Download the single-file portable package from [Releases](https://github.com/lux
 | `Vector-v2.1.0-win-x64.zip` | **Default Full** (`self-contained`) | None | Bundles .NET 8 runtime; ready to run out of the box |
 | `Vector-v2.1.0-win-x64-light.zip` | **Light** (`framework-dependent`) | **.NET 8 Desktop Runtime (x64)** | Significantly smaller download size |
 
+<a id="ai-agent-install-en"></a>
 <details>
-<summary>🤖 Let an AI Agent choose & install Vector for you (Click to copy prompt)</summary>
+<summary>🤖 Let an AI Agent choose, install, and configure MCP for you (Click to copy prompt)</summary>
 
-Paste this prompt into any terminal-capable AI agent (e.g., Antigravity, Claude Code, Codex, Cursor). It will inspect your `.NET 8 Desktop Runtime`, recommend the right package, and deploy it for you:
+Paste this prompt into any terminal-capable AI agent (e.g., Antigravity, Claude Code, Codex, Cursor). It will inspect your `.NET 8 Desktop Runtime`, recommend the right package, deploy Vector, and optionally wire up MCP integration:
 
 ````markdown
-Help me choose, download, and deploy **Vector** (`https://github.com/luxp1990/Vector`) on this Windows machine.
+Help me choose, download, and deploy **Vector** (`https://github.com/luxp1990/Vector`) on this Windows machine, and optionally configure **MCP integration**.
 
 ### 1. Environment Check (Inspect First)
 Run terminal checks before making recommendations:
@@ -255,7 +283,7 @@ Run terminal checks before making recommendations:
    - Run `dotnet --list-runtimes` and look for `Microsoft.WindowsDesktop.App 8.` (note: `Microsoft.NETCore.App 8.` alone is not enough for WPF).
    - If `dotnet` is not on PATH, also check `C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App\` for an `8.*` folder.
 
-### 2. Version Recommendation (Confirm with Me)
+### 2. Version & Options Confirmation (Ask Me First)
 Based on the check, compare and recommend one of the two **single-file portable builds** (no installer wizard; each zip extracts to a single `Vector.exe`, with config/logs stored in `%AppData%\Vector\`):
 - **Default Full (`Vector-v*-win-x64.zip`, ~68 MB)**: Self-contained with .NET 8 runtime bundled; ready to run out of the box.
   - 👉 **Recommend this if `.NET 8 Desktop Runtime` is NOT detected**.
@@ -265,14 +293,34 @@ Based on the check, compare and recommend one of the two **single-file portable 
 Before downloading, ask me to confirm:
 1. **Full** or **Light** build;
 2. Target directory (suggest `%LocalAppData%\Programs\Vector` or a user-chosen tools folder);
-3. Whether to create **Desktop / Start Menu shortcuts**, enable **launch on startup**, or configure **MCP (`Vector.exe --mcp-bridge`)**.
+3. Whether to create **Desktop / Start Menu shortcuts** or enable **launch on startup**;
+4. Whether to configure **MCP integration** so my AI client can manage Vector shortcuts.
 
 ### 3. Download & Deploy
 Once confirmed:
 1. Fetch the latest release from `https://api.github.com/repos/luxp1990/Vector/releases/latest` (or `gh release download -R luxp1990/Vector`) and download the chosen `.zip` asset.
 2. Extract `Vector.exe` into the target directory and remove the temporary `.zip`.
 3. Create any requested shortcuts and launch `Vector.exe`.
-4. Summarize the install path, config/logs folder (`%AppData%\Vector\`), and basic usage (runs in the system tray; hold right mouse button and draw a box counterclockwise to pin any screen region).
+
+### 4. Configure MCP Integration (If Requested)
+Vector includes a built-in named-pipe MCP server (`Vector.Mcp`, scoped to the current user SID) and a stdio bridge (`Vector.exe --mcp-bridge`), **disabled by default**:
+1. Add the following entry to my AI client's MCP config file (Antigravity, Claude Desktop, Cursor, Codex, etc.), replacing the path with the actual install location:
+   ```json
+   {
+     "mcpServers": {
+       "vector": {
+         "type": "stdio",
+         "command": "<Target-Install-Dir>\\Vector.exe",
+         "args": ["--mcp-bridge"]
+       }
+     }
+   }
+   ```
+2. Remind me to enable **MCP** (`McpEnabled`) in Vector's Settings panel (and optionally enable `McpAllowWrites` / `McpAllowExecute` and copy `McpToken` if write/execute tools are needed).
+3. Prompt me to reload/restart the MCP client if needed, then verify connectivity by calling `get_status` or `list_shortcuts`.
+
+### 5. Summary
+Summarize the install path, config/logs folder (`%AppData%\Vector\`), MCP setup status, and basic usage (runs in the system tray; hold right mouse button and draw a box counterclockwise to pin any screen region).
 ````
 
 </details>
