@@ -117,6 +117,8 @@ internal static class Program
         Group9CaptureRect();
         Group10PinRightClick();
         Group11HotkeyCoexistencePolicy();
+        Group12MouseGestureLifecycle();
+        Group13McpAccessGating();
     }
 
     private static void Group9CaptureRect()
@@ -471,6 +473,195 @@ internal static class Program
         {
             try { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); } catch { }
         }
+    }
+
+    // ── 组 12：MouseGestureService 启停生命周期 ─────────────────────────────
+    private static void Group12MouseGestureLifecycle()
+    {
+        Section("[组 12] MouseGestureService 启停生命周期");
+        var service = new MouseGestureService();
+        FieldInfo? threadField = typeof(MouseGestureService).GetField(
+            "_thread",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        try
+        {
+            service.Stop();
+            Check("12.1 未启动时调用 Stop 不抛异常且无线程残留",
+                threadField?.GetValue(service) is null);
+
+            bool cycleOk = true;
+            for (int i = 0; i < 3; i++)
+            {
+                service.Start();
+                Thread.Sleep(50);
+                service.Stop();
+                if (threadField?.GetValue(service) is not null)
+                {
+                    cycleOk = false;
+                    break;
+                }
+            }
+            Check("12.2 连续 Start/Stop 循环后 _thread 每次均被清理", cycleOk);
+
+            service.Start();
+            service.Start();
+            Thread.Sleep(50);
+            service.Stop();
+            Check("12.3 重复 Start 后再 Stop 仍正常清理 _thread",
+                threadField?.GetValue(service) is null);
+
+            service.Start();
+            Thread.Sleep(50);
+            service.Stop();
+            Check("12.4 停止或钩子线程退出后再次 Start/Stop 仍可正常完成",
+                threadField?.GetValue(service) is null);
+        }
+        catch (Exception ex)
+        {
+            Check("12.x MouseGestureService 生命周期异常", false, ex.ToString());
+        }
+        finally
+        {
+            try { service.Stop(); } catch { }
+        }
+    }
+
+    // ── 组 13：McpPipeServerService 按次权限与令牌校验 ──────────────────────
+    private static void Group13McpAccessGating()
+    {
+        Section("[组 13] McpPipeServerService 按次权限与令牌校验");
+        var controller = new StubMcpController();
+        var settingsService = new StubSettingsService();
+        using var mcp = new McpPipeServerService(controller, settingsService);
+
+        MethodInfo? validateMethod = typeof(McpPipeServerService).GetMethod(
+            "ValidateMcpAccess",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        MethodInfo? getStatusMethod = typeof(McpPipeServerService).GetMethod(
+            "GetStatusAsync",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+
+        if (validateMethod is null || getStatusMethod is null)
+        {
+            Check("13.0 定位 McpPipeServerService 内部校验与只读方法", false, "未找到预期方法");
+            return;
+        }
+
+        bool ThrowsUnauthorized(string? token, bool requireExecute)
+        {
+            try
+            {
+                validateMethod.Invoke(mcp, new object?[] { token, requireExecute });
+                return false;
+            }
+            catch (TargetInvocationException ex) when (ex.InnerException is UnauthorizedAccessException)
+            {
+                return true;
+            }
+        }
+
+        bool AllowsAccess(string? token, bool requireExecute)
+        {
+            validateMethod.Invoke(mcp, new object?[] { token, requireExecute });
+            return true;
+        }
+
+        try
+        {
+            controller.Settings.McpAllowWrites = false;
+            controller.Settings.McpAllowExecute = false;
+            controller.Settings.McpToken = string.Empty;
+            Task<string> readTask = Task.Run(() => (Task<string>)getStatusMethod.Invoke(mcp, new object[] { CancellationToken.None })!);
+            long deadline = Environment.TickCount64 + 3000;
+            while (!readTask.IsCompleted && Environment.TickCount64 < deadline)
+                Pump(10);
+            Check("13.1 只读工具在未开启写/执行权限且无令牌时仍放行",
+                readTask.IsCompletedSuccessfully && readTask.Result.Contains("\"mcpEnabled\"", StringComparison.Ordinal),
+                readTask.IsCompleted ? readTask.Exception?.ToString() : "等待只读工具超时");
+
+            controller.Settings.McpAllowWrites = true;
+            controller.Settings.McpAllowExecute = true;
+            controller.Settings.McpToken = string.Empty;
+            Check("13.2 未配置令牌时拒绝写入", ThrowsUnauthorized("any-token", false));
+            Check("13.3 未配置令牌时拒绝执行", ThrowsUnauthorized("any-token", true));
+
+            controller.Settings.McpToken = "secret-token";
+            controller.Settings.McpAllowWrites = false;
+            controller.Settings.McpAllowExecute = true;
+            Check("13.4 写入开关关闭时拒绝写入", ThrowsUnauthorized("secret-token", false));
+            Check("13.5 写入开关关闭但执行开关开启时允许执行", AllowsAccess("secret-token", true));
+
+            controller.Settings.McpAllowWrites = true;
+            controller.Settings.McpAllowExecute = false;
+            Check("13.6 执行开关关闭时拒绝执行", ThrowsUnauthorized("secret-token", true));
+            Check("13.7 仅开启写入且令牌正确时允许写入", AllowsAccess("secret-token", false));
+
+            controller.Settings.McpAllowWrites = true;
+            controller.Settings.McpAllowExecute = true;
+            Check("13.8 null 令牌拒绝写入", ThrowsUnauthorized(null, false));
+            Check("13.9 空字符串令牌拒绝执行", ThrowsUnauthorized(string.Empty, true));
+            Check("13.10 错误令牌拒绝写入", ThrowsUnauthorized("wrong-token", false));
+            Check("13.11 错误令牌拒绝执行", ThrowsUnauthorized("wrong-token", true));
+            Check("13.12 正确令牌允许写入与执行",
+                AllowsAccess("secret-token", false) && AllowsAccess("secret-token", true));
+
+            controller.Settings.McpAllowWrites = false;
+            Check("13.13 运行期关闭写入后下一次调用立即被拒", ThrowsUnauthorized("secret-token", false));
+        }
+        catch (Exception ex)
+        {
+            Check("13.x McpPipeServerService 权限校验异常", false, ex.ToString());
+        }
+    }
+
+    private sealed class StubSettingsService : ISettingsService
+    {
+        public string DataFolder => System.IO.Path.GetTempPath();
+        public Task<AppSettings> LoadAsync(CancellationToken ct = default) => Task.FromResult(new AppSettings());
+        public Task SaveAsync(AppSettings settings, CancellationToken ct = default) => Task.CompletedTask;
+        public Task LogAsync(string msg, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class StubMcpController : IVectorController
+    {
+        public AppSettings Settings { get; } = new();
+        public System.Collections.ObjectModel.ObservableCollection<ShortcutConfig> Shortcuts { get; } = new();
+        public bool IsListening => false;
+        public bool HotkeysPausedByGlobal => false;
+
+        public event EventHandler? ShortcutsChanged { add { } remove { } }
+        public event EventHandler? ListeningChanged { add { } remove { } }
+        public event EventHandler<ImportSettingsResult>? SettingsImported { add { } remove { } }
+        public event Action<string, string, int?>? ExecuteFailed { add { } remove { } }
+
+        public Task<IReadOnlyList<string>> LoadAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        public void ResetToDefaultSettings() { }
+        public Task SaveSettingsAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task<ShortcutOperationResult> AddShortcutAsync(ShortcutConfig cfg, CancellationToken ct = default) => Task.FromResult(new ShortcutOperationResult(true));
+        public Task<ShortcutOperationResult> UpdateShortcutAsync(int index, ShortcutConfig cfg, CancellationToken ct = default) => Task.FromResult(new ShortcutOperationResult(true));
+        public Task<IReadOnlyList<string>> DeleteShortcutsAsync(IReadOnlyList<ShortcutConfig> items, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        public Task<IReadOnlyList<string>> DeleteShortcutAtAsync(int index, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        public Task<IReadOnlyList<string>> SetListeningAsync(bool enabled, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        public IReadOnlyList<string> SetHotkeysPausedByGlobal(bool paused) => Array.Empty<string>();
+        public IReadOnlyList<string> ReregisterShortcutsAfterResume() => Array.Empty<string>();
+        public void Execute(ShortcutConfig cfg) { }
+        public bool ExecuteByKey(string key) => false;
+        public Task<UndoOperationResult?> UndoAsync(CancellationToken ct = default) => Task.FromResult<UndoOperationResult?>(null);
+        public Task<ImportSettingsResult> ImportFromFileAsync(string filePath, CancellationToken ct = default) => Task.FromResult(new ImportSettingsResult(true));
+        public Task<ImportSettingsResult> ImportFromJsonAsync(string json, CancellationToken ct = default) => Task.FromResult(new ImportSettingsResult(true));
+        public Task ExportToFileAsync(string filePath, CancellationToken ct = default) => Task.CompletedTask;
+        public string ExportToJson() => "{}";
+        public Task<GlobalHotkeyResult> SetGlobalHotkeyAsync(string newKey, CancellationToken ct = default) => Task.FromResult(new GlobalHotkeyResult(true));
+        public string? FindHotkeyConflict(string key, int? ignoredLocalIndex = null, bool ignoreGlobal = false, PinSettings? pinSettings = null, string? ignoredPinKey = null) => null;
+        public void EvaluateForegroundPassthrough(string processName, bool isFullscreen) { }
+        public void SetDiagnosticLogging(bool enabled) { }
+        public void SetCoexistenceEnabled(bool enabled) { }
+        public void SetMcpEnabled(bool enabled) { }
+        public void SetMcpAllowWrites(bool enabled) { }
+        public void SetMcpAllowExecute(bool enabled) { }
+        public string RegenerateMcpToken() => string.Empty;
+        public void SetLanguage(string language) { }
+        public Task SetStartupDelayAsync(int seconds, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     // ── 辅助 ───────────────────────────────────────────────────────────────

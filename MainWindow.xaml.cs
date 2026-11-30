@@ -1057,6 +1057,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        bool oldPinWasActive = _isPinActive;
         bool manualPinStateChanged = newSettings.Enabled != oldSettings.Enabled;
         bool newPinWillBeActive = newSettings.Enabled
             && (manualPinStateChanged || !_pinPausedByGlobal);
@@ -1067,9 +1068,13 @@ public partial class MainWindow : Window
                 newSettings.SnapshotHotkey,
                 newSettings.ClipboardHotkey))
             {
+                int errorCode = _hotkeyService.LastRegisterError;
                 if (toggleHotkeyChanged)
                     _hotkeyService.RegisterPinToggleHotkey(oldSettings.ToggleHotkey ?? "");
-                int errorCode = _hotkeyService.LastRegisterError;
+                if (oldPinWasActive)
+                    _hotkeyService.RegisterPinHotkeys(oldSettings.SnapshotHotkey, oldSettings.ClipboardHotkey);
+                else
+                    _hotkeyService.UnregisterPinHotkeys();
                 string message = errorCode switch
                 {
                     0 => _languageService.GetString("Msg_PinHotkeysRegisterFailed_Generic"),
