@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private readonly IPinFeatureService _pinFeatureService;
     private readonly IMcpPipeServerService _mcpPipeServer;
     private int _editingIndex = -1;
+    private string _lastConflictPromptedKey = string.Empty; // 避免同一冲突热键重复弹窗提示
     private bool _isPinActive = true;
     private bool _pinPausedByGlobal;
     private bool _suppressToggleSync = false;      // 程序性同步开关状态时抑制事件
@@ -1184,6 +1185,7 @@ public partial class MainWindow : Window
     private void ClearAddForm()
     {
         TxtLocalKey.Text = "";
+        _lastConflictPromptedKey = string.Empty;
         TxtTarget.Text = "";
         TxtArguments.Text = "";
         TxtWorkingDir.Text = "";
@@ -1762,6 +1764,42 @@ public partial class MainWindow : Window
             _ => 0
         };
     }
+    private void HotkeyBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        // 进入热键录入框时暂停所有底层热键注册，防止按到已有热键时直接触发旧动作
+        _hotkeyService.SuspendAll();
+    }
+
+    private void HotkeyBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        bool fromLocalBox = ReferenceEquals(sender, TxtLocalKey);
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!TxtLocalKey.IsKeyboardFocusWithin && !TxtGlobalKey.IsKeyboardFocusWithin)
+            {
+                _hotkeyService.ResumeAll();
+            }
+
+            // 仅在本地热键框失焦且焦点未移向保存按钮时提前提示冲突（点保存按钮时由保存路径统一校验）
+            if (fromLocalBox && !BtnAdd.IsKeyboardFocusWithin)
+            {
+                string text = TxtLocalKey.Text.Trim();
+                if (!string.IsNullOrEmpty(text)
+                    && !string.Equals(text, _lastConflictPromptedKey, StringComparison.Ordinal))
+                {
+                    string? conflict = _controller.FindHotkeyConflict(
+                        text,
+                        _editingIndex >= 0 ? _editingIndex : null);
+                    if (conflict != null)
+                    {
+                        _lastConflictPromptedKey = text;
+                        System.Windows.MessageBox.Show(conflict);
+                    }
+                }
+            }
+        }));
+    }
+
     private void TxtLocalKey_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         CaptureModifierKey(e, TxtLocalKey);
