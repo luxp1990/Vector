@@ -42,6 +42,17 @@ public interface IHotkeyService
     /// </summary>
     void ResetNativeRegistrations();
 
+    /// <summary>
+    /// 暂停所有当前已注册的 Win32 热键（仅注销底层注册，保留内部分配与映射状态），
+    /// 以便用户在热键录入框中按键时不会被已有热键截获触发。
+    /// </summary>
+    void SuspendAll();
+
+    /// <summary>
+    /// 恢复由 SuspendAll 暂停的 Win32 热键注册。
+    /// </summary>
+    void ResumeAll();
+
 
     /// <summary>
     /// 检查快捷键是否被系统保留，返回 null 表示可用，
