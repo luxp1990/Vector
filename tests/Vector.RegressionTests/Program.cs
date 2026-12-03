@@ -119,6 +119,7 @@ internal static class Program
         Group11HotkeyCoexistencePolicy();
         Group12MouseGestureLifecycle();
         Group13McpAccessGating();
+        Group14RunStrategyWorkingDirectory();
     }
 
     private static void Group9CaptureRect()
@@ -612,6 +613,19 @@ internal static class Program
         {
             Check("13.x McpPipeServerService 权限校验异常", false, ex.ToString());
         }
+    }
+
+    // ── 组 14：运行策略短路与工作目录 ─────────────────────────────────────────
+    private static void Group14RunStrategyWorkingDirectory()
+    {
+        Section("[组 14] 运行策略短路与工作目录：设了工作目录时 Activate 不短路");
+        Check("14.1 Activate + 已设工作目录 → 不短路（新开实例）", !ExecutorService.ShouldApplyRunStrategy(RunStrategies.Activate, @"C:\work"));
+        Check("14.2 Activate + 工作目录为空 → 短路（激活旧窗口）", ExecutorService.ShouldApplyRunStrategy(RunStrategies.Activate, ""));
+        Check("14.3 Activate + 工作目录为 null → 短路", ExecutorService.ShouldApplyRunStrategy(RunStrategies.Activate, null));
+        Check("14.4 Activate + 工作目录纯空白 → 短路", ExecutorService.ShouldApplyRunStrategy(RunStrategies.Activate, "   "));
+        Check("14.5 Toggle + 已设工作目录 → 仍走策略（语义不变）", ExecutorService.ShouldApplyRunStrategy(RunStrategies.Toggle, @"C:\work"));
+        Check("14.6 New + 未设工作目录 → 不短路", !ExecutorService.ShouldApplyRunStrategy(RunStrategies.New, ""));
+        Check("14.7 New + 已设工作目录 → 不短路", !ExecutorService.ShouldApplyRunStrategy(RunStrategies.New, @"C:\work"));
     }
 
     private sealed class StubSettingsService : ISettingsService
