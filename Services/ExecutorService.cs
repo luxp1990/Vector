@@ -106,6 +106,7 @@ public class ExecutorService : IExecutorService
 
             // 运行策略（仅非脚本「程序」）
             if (cfg.Type == ShortcutTypes.Program && !isScript
+                && ShouldApplyRunStrategy(RunStrategies.Normalize(cfg.RunStrategy), cfg.WorkingDirectory)
                 && TryApplyRunStrategy(RunStrategies.Normalize(cfg.RunStrategy), fileName))
             {
                 LogDiagnostic($"Shortcut execution handled by run strategy: key={cfg.Key}; strategy={RunStrategies.Normalize(cfg.RunStrategy)}");
@@ -208,6 +209,19 @@ public class ExecutorService : IExecutorService
             NotifyFailed(cfg, ex.Message, null);
         }
     }
+
+    /// <summary>
+    /// 是否走运行策略短路（Activate/Toggle 命中已运行窗口时只激活、不启新进程）。
+    /// 显式设了工作目录时 Activate 不短路：设工作目录就是要程序在该目录启动，
+    /// 只激活旧窗口会让保存后的新工作目录永远不生效。Toggle 语义不变。
+    /// </summary>
+    internal static bool ShouldApplyRunStrategy(string strategy, string? workingDirectory)
+        => strategy switch
+        {
+            RunStrategies.New => false,
+            RunStrategies.Activate => string.IsNullOrWhiteSpace(workingDirectory),
+            _ => true
+        };
 
     /// <summary>
     /// 按策略处理已存在进程。返回 true 表示已处理完毕（无需再启动）。
