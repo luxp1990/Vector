@@ -53,6 +53,8 @@ public class HotkeyService : IHotkeyService
     private string? _desiredSnapshotKey;
     private string? _desiredClipboardKey;
     private bool _pinDesired;
+    private bool _suspended;
+    private readonly List<(int Id, uint Modifiers, Keys Key)> _suspendedHotkeys = new();
 
     public HotkeyService()
     {
@@ -166,6 +168,11 @@ public class HotkeyService : IHotkeyService
     public void ProcessMessage(IntPtr wParam)
     {
         int id = wParam.ToInt32();
+        if (_suspended)
+        {
+            Log($"WM_HOTKEY ignored while suspended: id={id}");
+            return;
+        }
         Log($"WM_HOTKEY received: id={id}");
         if (_globalHotkeyId != 0 && id == _globalHotkeyId)
         {
@@ -285,6 +292,131 @@ public class HotkeyService : IHotkeyService
         _hotkeyMap.Clear();
 
         Log("Native hotkey registrations reset for resume/reconnect", always: true);
+    }
+
+    public void SuspendAll()
+    {
+        if (_suspended)
+            return;
+
+        _suspendedHotkeys.Clear();
+
+        if (_globalHotkeyId != 0)
+        {
+            Unregister(_globalHotkeyId);
+            if (TryParseSignature(_globalHotkeySignature, out uint mods, out Keys key))
+                _suspendedHotkeys.Add((_globalHotkeyId, mods, key));
+        }
+
+        if (_pinToggleId != 0)
+        {
+            Unregister(_pinToggleId);
+            if (TryParseSignature(_pinToggleSignature, out uint mods, out Keys key))
+                _suspendedHotkeys.Add((_pinToggleId, mods, key));
+        }
+
+        if (_pinSnapshotId != 0)
+        {
+            Unregister(_pinSnapshotId);
+            if (TryParseSignature(_pinSnapshotSignature, out uint mods, out Keys key))
+                _suspendedHotkeys.Add((_pinSnapshotId, mods, key));
+        }
+
+        if (_pinClipboardId != 0)
+        {
+            Unregister(_pinClipboardId);
+            if (TryParseSignature(_pinClipboardSignature, out uint mods, out Keys key))
+                _suspendedHotkeys.Add((_pinClipboardId, mods, key));
+        }
+
+        // _registeredIds 中可能同时包含 _pinSnapshotId / _pinClipboardId，此处跳过已处理的钉图热键
+        foreach (var actId in _registeredIds)
+        {
+            if (actId == _pinSnapshotId || actId == _pinClipboardId)
+                continue;
+
+            Unregister(actId);
+            if (_hotkeyMap.TryGetValue(actId, out var cfg)
+                && ParseModifierKey(cfg.Key, out uint mods, out Keys key))
+            {
+                _suspendedHotkeys.Add((actId, mods, key));
+            }
+        }
+
+        _suspended = true;
+        Log($"Hotkeys suspended: count={_suspendedHotkeys.Count}");
+    }
+
+    public void ResumeAll()
+    {
+        if (!_suspended)
+            return;
+
+        foreach (var (id, mods, key) in _suspendedHotkeys)
+        {
+            // 挂起期间该热键若已被其他流程改键或删除，跳过旧快照，
+            // 避免把失效组合重新注册成无人管理的孤儿注册。
+            if (!IsSuspendedEntryCurrent(id, mods, key))
+            {
+                Log($"Hotkey resume skipped (changed while suspended): id={id}");
+                continue;
+            }
+            if (!RegisterNative(id, mods, key, $"resume:{id}"))
+            {
+                Log($"Hotkey resume failed: id={id} chord={mods:X2}:{(uint)key:X2} win32={LastRegisterError}", always: true);
+            }
+        }
+
+        _suspendedHotkeys.Clear();
+        _suspended = false;
+        Log("Hotkeys resumed");
+    }
+
+    private bool IsSuspendedEntryCurrent(int id, uint mods, Keys key)
+    {
+        if (id == _globalHotkeyId)
+        {
+            return TryParseSignature(_globalHotkeySignature, out uint m, out Keys k)
+                && m == mods && k == key;
+        }
+        if (id == _pinToggleId)
+        {
+            return TryParseSignature(_pinToggleSignature, out uint m, out Keys k)
+                && m == mods && k == key;
+        }
+        if (id == _pinSnapshotId)
+        {
+            return TryParseSignature(_pinSnapshotSignature, out uint m, out Keys k)
+                && m == mods && k == key;
+        }
+        if (id == _pinClipboardId)
+        {
+            return TryParseSignature(_pinClipboardSignature, out uint m, out Keys k)
+                && m == mods && k == key;
+        }
+        return _hotkeyMap.TryGetValue(id, out var cfg)
+            && ParseModifierKey(cfg.Key, out uint lm, out Keys lk)
+            && lm == mods && lk == key;
+    }
+
+    private static bool TryParseSignature(string signature, out uint modifiers, out Keys key)
+    {
+        modifiers = 0;
+        key = Keys.None;
+        if (string.IsNullOrWhiteSpace(signature))
+            return false;
+
+        var parts = signature.Split(':');
+        if (parts.Length != 2)
+            return false;
+
+        if (!uint.TryParse(parts[0], System.Globalization.NumberStyles.HexNumber, null, out modifiers))
+            return false;
+        if (!uint.TryParse(parts[1], System.Globalization.NumberStyles.HexNumber, null, out uint vk))
+            return false;
+
+        key = (Keys)vk;
+        return key != Keys.None;
     }
 
     public List<string> RegisterAll(IEnumerable<ShortcutConfig> shortcuts)

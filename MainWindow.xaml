@@ -218,7 +218,9 @@
                                          ToolTip="{DynamicResource Global_Hotkey_Tooltip}"
                                          Style="{StaticResource ModernTextBox}"
                                          Height="34"
-                                         PreviewKeyDown="TxtGlobalKey_PreviewKeyDown"/>
+                                         PreviewKeyDown="TxtGlobalKey_PreviewKeyDown"
+                                         GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
+                                         LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"/>
 
                                 <Button x:Name="BtnSetGlobal"
                                         Content="{DynamicResource Global_SaveHotkey_Btn}"
@@ -406,7 +408,9 @@
                                      Height="34"
                                      Margin="0,0,8,0"
                                      AllowDrop="True"
-                                     PreviewKeyDown="TxtLocalKey_PreviewKeyDown"/>
+                                     PreviewKeyDown="TxtLocalKey_PreviewKeyDown"
+                                     GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
+                                     LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"/>
 
                             <ComboBox x:Name="CboType"
                                       Grid.Column="1"
