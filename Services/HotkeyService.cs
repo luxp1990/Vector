@@ -354,6 +354,13 @@ public class HotkeyService : IHotkeyService
 
         foreach (var (id, mods, key) in _suspendedHotkeys)
         {
+            // 挂起期间该热键若已被其他流程改键或删除，跳过旧快照，
+            // 避免把失效组合重新注册成无人管理的孤儿注册。
+            if (!IsSuspendedEntryCurrent(id, mods, key))
+            {
+                Log($"Hotkey resume skipped (changed while suspended): id={id}");
+                continue;
+            }
             if (!RegisterNative(id, mods, key, $"resume:{id}"))
             {
                 Log($"Hotkey resume failed: id={id} chord={mods:X2}:{(uint)key:X2} win32={LastRegisterError}", always: true);
@@ -363,6 +370,33 @@ public class HotkeyService : IHotkeyService
         _suspendedHotkeys.Clear();
         _suspended = false;
         Log("Hotkeys resumed");
+    }
+
+    private bool IsSuspendedEntryCurrent(int id, uint mods, Keys key)
+    {
+        if (id == _globalHotkeyId)
+        {
+            return TryParseSignature(_globalHotkeySignature, out uint m, out Keys k)
+                && m == mods && k == key;
+        }
+        if (id == _pinToggleId)
+        {
+            return TryParseSignature(_pinToggleSignature, out uint m, out Keys k)
+                && m == mods && k == key;
+        }
+        if (id == _pinSnapshotId)
+        {
+            return TryParseSignature(_pinSnapshotSignature, out uint m, out Keys k)
+                && m == mods && k == key;
+        }
+        if (id == _pinClipboardId)
+        {
+            return TryParseSignature(_pinClipboardSignature, out uint m, out Keys k)
+                && m == mods && k == key;
+        }
+        return _hotkeyMap.TryGetValue(id, out var cfg)
+            && ParseModifierKey(cfg.Key, out uint lm, out Keys lk)
+            && lm == mods && lk == key;
     }
 
     private static bool TryParseSignature(string signature, out uint modifiers, out Keys key)
