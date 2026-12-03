@@ -1775,10 +1775,12 @@ public partial class MainWindow : Window
         bool fromLocalBox = ReferenceEquals(sender, TxtLocalKey);
         Dispatcher.BeginInvoke(new Action(() =>
         {
-            if (!TxtLocalKey.IsKeyboardFocusWithin && !TxtGlobalKey.IsKeyboardFocusWithin)
-            {
-                _hotkeyService.ResumeAll();
-            }
+            // 焦点还在任一录入框内（含在两个录入框之间切换）时不恢复热键、也不弹冲突提示，
+            // 避免录入尚未结束就弹窗打断（模态弹窗还会泵消息循环、扰动焦点事件顺序）
+            if (TxtLocalKey.IsKeyboardFocusWithin || TxtGlobalKey.IsKeyboardFocusWithin)
+                return;
+
+            _hotkeyService.ResumeAll();
 
             // 仅在本地热键框失焦且焦点未移向保存按钮时提前提示冲突（点保存按钮时由保存路径统一校验）
             if (fromLocalBox && !BtnAdd.IsKeyboardFocusWithin)
@@ -1859,6 +1861,10 @@ public partial class MainWindow : Window
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Windows)) hotkey += "Win+";
         hotkey += keyStr;
         target.Text = hotkey;
+        // 录入了与上次已提示不同的组合时清掉去重标记，改回旧的冲突组合也能再次提示
+        if (ReferenceEquals(target, TxtLocalKey)
+            && !string.Equals(hotkey, _lastConflictPromptedKey, StringComparison.Ordinal))
+            _lastConflictPromptedKey = string.Empty;
         e.Handled = true;
     }
     private void RefreshListView()
