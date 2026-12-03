@@ -12,9 +12,9 @@
     <StartupObject>Vector.Program</StartupObject>
     <ApplicationManifest>Properties\app.manifest</ApplicationManifest>
     <ApplicationIcon>Resources\app.ico</ApplicationIcon>
-    <Version>2.2.3</Version>
-    <FileVersion>2.2.3.0</FileVersion>
-    <AssemblyVersion>2.2.3.0</AssemblyVersion>
+    <Version>2.2.4</Version>
+    <FileVersion>2.2.4.0</FileVersion>
+    <AssemblyVersion>2.2.4.0</AssemblyVersion>
   </PropertyGroup>
 
   <!-- 资源文件 -->
