@@ -427,7 +427,9 @@ public sealed class VectorController : IVectorController, IDisposable
 
     public async Task ExportToFileAsync(string filePath, CancellationToken ct = default)
     {
-        var json = ExportToJson();
+        // 主界面「导出」与 MCP export_config 共用 MaskMcpTokenInConfigJson。
+        // 文件中的 McpToken 写成 ***；导入遇到 *** 时 ImportFromJsonAsync 保留当前令牌。
+        var json = McpPipeServerService.MaskMcpTokenInConfigJson(ExportToJson());
         await File.WriteAllTextAsync(filePath, json, ct);
     }
 

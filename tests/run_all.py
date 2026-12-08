@@ -2,8 +2,8 @@
 """
 Vector 全量回归测试入口。
 
-用法（managed Python）:
-    C:\\Users\\50350\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe tests\\run_all.py
+用法:
+    python tests\run_all.py
         附加参数:
           --skip-integration   跳过真实 Vector.exe 集成验证
           --exe <路径>         集成层改为验证指定 exe（例如发布出来的绿色版单文件）

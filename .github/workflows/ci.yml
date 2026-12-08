@@ -25,3 +25,23 @@ jobs:
 
       - name: Build (Release)
         run: dotnet build Vector.csproj -c Release --no-restore
+
+      # 契约/单元层：编译并运行 tests/Vector.RegressionTests。
+      # 该宿主在进程内驱动窗口与纯函数断言，不启动 Vector.exe。
+      # 不跑 tests/run_all.py：它的集成层会拉起真实 Vector.exe。
+      - name: Restore regression tests
+        run: dotnet restore tests/Vector.RegressionTests/Vector.RegressionTests.csproj
+
+      - name: Build regression tests (Release)
+        run: dotnet build tests/Vector.RegressionTests/Vector.RegressionTests.csproj -c Release --no-restore
+
+      - name: Run contract and unit regression tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path (Get-Location) 'tests\Vector.RegressionTests\bin\Release\net8.0-windows\Vector.RegressionTests.exe'
+          if (-not (Test-Path -LiteralPath $exe)) {
+            throw "Regression test host not found: $exe"
+          }
+          & $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

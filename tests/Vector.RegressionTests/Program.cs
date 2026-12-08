@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using System.IO;
 using System.Windows;
@@ -120,6 +121,7 @@ internal static class Program
         Group12MouseGestureLifecycle();
         Group13McpAccessGating();
         Group14RunStrategyWorkingDirectory();
+        Group15ExportMasksMcpToken();
     }
 
     private static void Group9CaptureRect()
@@ -628,6 +630,110 @@ internal static class Program
         Check("14.7 New + 已设工作目录 → 不短路", !ExecutorService.ShouldApplyRunStrategy(RunStrategies.New, @"C:\work"));
     }
 
+    // ── 组 15：界面导出与 MCP 共用令牌脱敏，导入 *** 保留原令牌 ──────────────
+    private static void Group15ExportMasksMcpToken()
+    {
+        Section("[组 15] 导出配置脱敏 MCP 令牌，导入 *** 保留原令牌");
+
+        const string secret = "mcp-secret-token-9f3a";
+        string masked = McpPipeServerService.MaskMcpTokenInConfigJson(
+            "{\"McpToken\":\"" + secret + "\",\"Theme\":\"Dark\"}");
+        using (JsonDocument maskedDoc = JsonDocument.Parse(masked))
+        {
+            string? maskedToken = maskedDoc.RootElement.GetProperty("McpToken").GetString();
+            Check("15.1 共享脱敏把 McpToken 写成 ***",
+                maskedToken == "***"
+                && maskedDoc.RootElement.GetProperty("Theme").GetString() == "Dark"
+                && !masked.Contains(secret, StringComparison.Ordinal),
+                masked);
+        }
+
+        const string withoutToken = "{\"Theme\":\"Dark\"}";
+        Check("15.2 没有 McpToken 字段时原样返回",
+            McpPipeServerService.MaskMcpTokenInConfigJson(withoutToken) == withoutToken);
+
+        Check("15.3 空白 JSON 原样返回",
+            McpPipeServerService.MaskMcpTokenInConfigJson("  ") == "  ");
+
+        var controller = new VectorController(
+            new ExportMaskSettingsService(),
+            new ExportMaskHotkeyService(),
+            new ExportMaskExecutorService(),
+            new ExportMaskUndoService(),
+            new ExportMaskFileTypeDetector(),
+            new ExportMaskLanguageService());
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "vector-export-mask-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            controller.Settings.McpToken = secret;
+            Task exportTask = controller.ExportToFileAsync(path);
+            if (!WaitTask(exportTask, 3000))
+            {
+                Check("15.4 界面导出（ExportToFileAsync）不包含原始令牌", false, "导出超时");
+                return;
+            }
+
+            if (!exportTask.IsCompletedSuccessfully)
+            {
+                Check("15.4 界面导出（ExportToFileAsync）不包含原始令牌", false, exportTask.Exception?.ToString());
+                return;
+            }
+
+            string exported = File.ReadAllText(path);
+            using (JsonDocument doc = JsonDocument.Parse(exported))
+            {
+                string? token = doc.RootElement.GetProperty("McpToken").GetString();
+                Check("15.4 界面导出（ExportToFileAsync）不包含原始令牌",
+                    token == "***" && !exported.Contains(secret, StringComparison.Ordinal),
+                    token);
+            }
+
+            Task<ImportSettingsResult> importMasked = controller.ImportFromJsonAsync(exported);
+            if (!WaitTask(importMasked, 3000) || !importMasked.IsCompletedSuccessfully)
+            {
+                Check("15.5 导入 *** 保留当前令牌", false,
+                    importMasked.IsCompleted ? importMasked.Exception?.ToString() : "导入超时");
+                return;
+            }
+
+            Check("15.5 导入 *** 保留当前令牌",
+                importMasked.Result.Success && controller.Settings.McpToken == secret,
+                $"success={importMasked.Result.Success} token={controller.Settings.McpToken} err={importMasked.Result.ValidationError}");
+
+            var node = JsonNode.Parse(exported)!.AsObject();
+            node["McpToken"] = "replacement-token-22c1";
+            string replacementJson = node.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+            Task<ImportSettingsResult> importReplacement = controller.ImportFromJsonAsync(replacementJson);
+            if (!WaitTask(importReplacement, 3000) || !importReplacement.IsCompletedSuccessfully)
+            {
+                Check("15.6 导入明文令牌会替换当前令牌", false,
+                    importReplacement.IsCompleted ? importReplacement.Exception?.ToString() : "导入超时");
+                return;
+            }
+
+            Check("15.6 导入明文令牌会替换当前令牌",
+                importReplacement.Result.Success && controller.Settings.McpToken == "replacement-token-22c1",
+                $"success={importReplacement.Result.Success} token={controller.Settings.McpToken} err={importReplacement.Result.ValidationError}");
+        }
+        catch (Exception ex)
+        {
+            Check("15.x 导出脱敏异常", false, ex.ToString());
+        }
+        finally
+        {
+            try { controller.Dispose(); } catch { }
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
+        }
+    }
+
+    private static bool WaitTask(Task task, int timeoutMs)
+    {
+        long deadline = Environment.TickCount64 + timeoutMs;
+        while (!task.IsCompleted && Environment.TickCount64 < deadline)
+            Pump(10);
+        return task.IsCompleted;
+    }
+
     private sealed class StubSettingsService : ISettingsService
     {
         public string DataFolder => System.IO.Path.GetTempPath();
@@ -676,6 +782,81 @@ internal static class Program
         public string RegenerateMcpToken() => string.Empty;
         public void SetLanguage(string language) { }
         public Task SetStartupDelayAsync(int seconds, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class ExportMaskSettingsService : ISettingsService
+    {
+        public string DataFolder => System.IO.Path.GetTempPath();
+        public Task<AppSettings> LoadAsync(CancellationToken ct = default) => Task.FromResult(new AppSettings());
+        public Task SaveAsync(AppSettings settings, CancellationToken ct = default) => Task.CompletedTask;
+        public Task LogAsync(string msg, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class ExportMaskExecutorService : IExecutorService
+    {
+        public event Action<string, string, int?>? ExecuteFailed { add { } remove { } }
+        public void Execute(ShortcutConfig cfg) { }
+        public void SetDiagnosticLogging(bool enabled) { }
+    }
+
+    private sealed class ExportMaskUndoService : IUndoService
+    {
+        public bool CanUndo => false;
+        public string? PeekDescription() => null;
+        public void Record(IEnumerable<ShortcutConfig> currentList, UndoOperationType operation, string description) { }
+        public UndoEntry? Undo() => null;
+        public void Clear() { }
+        public event EventHandler? StateChanged { add { } remove { } }
+    }
+
+    private sealed class ExportMaskFileTypeDetector : IFileTypeDetector
+    {
+        public string Detect(string target) => target;
+        public string ResolveShortcut(string lnkPath) => lnkPath;
+        public (string Target, string Arguments, string WorkingDirectory) ResolveShortcutDetails(string lnkPath) => (lnkPath, "", "");
+        public string ResolveUrlShortcut(string urlPath) => urlPath;
+    }
+
+    private sealed class ExportMaskLanguageService : ILanguageService
+    {
+        public string CurrentLanguage => "zh-CN";
+        public event EventHandler? LanguageChanged { add { } remove { } }
+        public void Apply(string language) { }
+        public string GetString(string key) => key;
+        public string Format(string key, params object[] args) => key;
+    }
+
+    private sealed class ExportMaskHotkeyService : IHotkeyService
+    {
+        public event Action? ToggleListening { add { } remove { } }
+        public event Action<ShortcutConfig>? ExecuteShortcut { add { } remove { } }
+        public event Action<PinHotkeyAction>? PinHotkeyTriggered { add { } remove { } }
+        public event Action? PinToggleHotkeyTriggered { add { } remove { } }
+
+        public void Initialize(IntPtr hwnd) { }
+        public void ProcessMessage(IntPtr wParam) { }
+        public bool RegisterGlobal(string keyStr) => true;
+        public List<string> RegisterAll(IEnumerable<ShortcutConfig> shortcuts) => new();
+        public void UnregisterAll() { }
+        public bool RegisterSingle(ShortcutConfig cfg, int id) => true;
+        public bool RegisterPinHotkeys(string snapshotKey, string clipboardKey) => true;
+        public void UnregisterPinHotkeys() { }
+        public bool RegisterPinToggleHotkey(string key) => true;
+        public void UnregisterPinToggleHotkey() { }
+        public int LastRegisterError => 0;
+        public void SetDiagnosticLogging(bool enabled) { }
+        public void SetPassthroughSignatures(IEnumerable<string> signatures) { }
+        public void ResetNativeRegistrations() { }
+        public void SuspendAll() { }
+        public void ResumeAll() { }
+        public string? GetHotkeyRejectReason(string keyStr) => null;
+        public int LogInternalHotkeyConflicts(
+            IEnumerable<ShortcutConfig> shortcuts,
+            string? globalKey,
+            string? snapshotKey,
+            string? clipboardKey,
+            string? pinToggleKey,
+            string source) => 0;
     }
 
     // ── 辅助 ───────────────────────────────────────────────────────────────
