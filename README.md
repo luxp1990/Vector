@@ -1,11 +1,11 @@
-# Vector — 全局快捷键与鼠标手势贴图工具 / Global Hotkey & Gesture Pin Tool (v2.1.0)
+# Vector — 全局快捷键与鼠标手势贴图工具 / Global Hotkey & Gesture Pin Tool (v2.2.4)
 
 [中文说明](#中文说明) | [English](#english)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![.NET 8.0](https://img.shields.io/badge/.NET-8.0--windows-purple.svg)](https://dotnet.microsoft.com/)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D6.svg)](https://www.microsoft.com/windows)
-[![Release: v2.1.0](https://img.shields.io/badge/Release-v2.1.0-green.svg)](https://github.com/luxp1990/Vector/releases)
+[![Release: v2.2.4](https://img.shields.io/badge/Release-v2.2.4-green.svg)](https://github.com/luxp1990/Vector/releases/tag/v2.2.4)
 
 ---
 
@@ -59,8 +59,10 @@
 
 | 发布包 | 发布模式 | 运行环境要求 | 特点说明 |
 | :--- | :--- | :--- | :--- |
-| `Vector-v2.1.0-win-x64.zip` | **默认完整版** (`self-contained`) | 无需预装 .NET | 内置 .NET 8 运行时，开箱即用 |
-| `Vector-v2.1.0-win-x64-light.zip` | **轻量版** (`framework-dependent`) | 需预装 **.NET 8 Desktop Runtime (x64)** | 依赖系统运行时，体积显著更小 |
+| [`Vector-v2.2.4-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.4/Vector-v2.2.4-win-x64.zip) | **默认完整版** (`self-contained`) | 无需预装 .NET | 内置 .NET 8 运行时，开箱即用 |
+| [`Vector-v2.2.4-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.4/Vector-v2.2.4-win-x64-light.zip) | **轻量版** (`framework-dependent`) | 需预装 **.NET 8 Desktop Runtime (x64)** | 依赖系统运行时，体积显著更小 |
+
+轻量包从 **v2.2.0** 才有（`Vector-v2.2.0-win-x64-light.zip` 起）。v2.1.0 及更早的 Release 只有完整版，不存在 `v2.1.0-light` 这类文件。上面的 AI 安装 Prompt 使用 `Vector-v*-win-x64.zip` / `Vector-v*-win-x64-light.zip`，由最新 Release 的实际资产决定文件名。
 
 <a id="ai-agent-install-zh"></a>
 #### 🤖 AI Agent 一键安装与 MCP 接入 Prompt
@@ -167,6 +169,9 @@ dotnet publish Vector.csproj -c Release -r win-x64 --self-contained false -p:Pub
 
 # 运行全量回归测试（编译 + GestureOverlayWindow 契约测试 + 真实进程集成验证）
 python tests\run_all.py
+
+# CI 只还原/编译主工程与 tests\Vector.RegressionTests，并运行该契约/单元宿主。
+# CI 不执行上面的集成层，也不会启动 Vector.exe。
 ```
 
 ---
@@ -199,15 +204,41 @@ python tests\run_all.py
 
 本项目采用 [MIT License](LICENSE) 开源协议。
 
-- **v2.1.0** (2026-11-27)
-  - 新增响应式窄屏布局、独立设置面板（`SettingsOverlay`）、自定义滚动条与输入框占位提示优化。
-  - 新增 `ShortcutTargetNameConverter` 列表名称/路径双行展示与中英文多语言资源完善。
-  - 集成原生 MCP 命名管道服务与 `--mcp-bridge` stdio 桥接模式。
-  - GitHub Releases 新增 `framework-dependent` 轻量版单文件发布包。
-- **v2.0.2** (2026-11-05)
-  - 多显示器跨屏手势轨迹完整显示、原位精准贴图、高分屏像素级对齐与 DWM 截屏帧同步消残影。
-- **v2.0.1** (2026-09-29)
-  - 修复手势遮罩窗空闲态未离屏导致系统被误判为 `QUNS_BUSY` 的问题。
+- **v2.2.4** (2026-12-03)
+  - 修复默认 Activate 策略在目标已运行时只激活旧窗口，导致新保存的工作目录和参数不生效。显式设置了工作目录时会按新目录新开实例；Toggle，以及未设置工作目录的快捷键，行为不变。
+  - 新增回归测试组 14，锁定上述判定。
+  - 从 2.1.0 直接升级还会带上 2.2.3 的热键录入修复。
+- **v2.2.3** (2026-12-03)
+  - 热键录入期间临时注销全部 Win32 热键。在添加/编辑框或全局热键框里按下已占用组合（如 `Ctrl+1`）不再触发旧绑定；离开录入框后按原样恢复。
+  - 录完已占用组合并离开录入框时立即提示冲突；保存时的冲突校验仍作兜底。
+  - 挂起期间若其他流程改了热键，恢复时跳过已失效条目，不留下无人管理的注册。
+- **v2.2.2** (2026-11-30)
+  - 修复托盘「以管理员身份重启」的竞态：新进程会轮询等待单例锁释放（最长 5 秒），不再因旧进程未退出而直接自退。
+  - 贴图热键新组合注册失败时恢复此前的注册，避免旧热键已被注销后快捷键失效。
+  - 新增手势生命周期与 MCP 权限矩阵两组回归测试。
+- **v2.2.1** (2026-11-29)
+  - 修复正在编辑快捷键时，MCP 在外部删除条目会导致保存写错条目或崩溃。
+  - MCP 工具权限不再在连接建立时冻结，运行中修改立即生效。
+  - 退出改为有界同步等待，避免清理尚未完成进程就已退出。
+  - 鼠标手势钩子安装失败后可以再次启动。
+  - 设置保存的序列化移入锁内，避免并发保存互相覆盖。
+  - 程序集版本号对齐到 2.2.1。
+- **v2.2.0** (2026-11-27)
+  - 从此版起 Release 同时提供完整版与轻量版单文件：`Vector-v2.2.0-win-x64.zip` 与 `Vector-v2.2.0-win-x64-light.zip`。轻量版（framework-dependent）归属本版。
+  - 同标签纳入响应式窄屏布局、独立设置面板（`SettingsOverlay`）、自定义滚动条，以及列表名称/路径双行展示。这些改动此前误记在 v2.1.0。
+- **v2.1.0** (2026-11-26)
+  - Release 资产只有自包含完整版 `Vector-v2.1.0-win-x64.zip`，没有轻量包。已发布说明只描述该绿色版。
+  - 本标签纳入简体中文 / English 界面，以及原生 MCP 命名管道与 `--mcp-bridge`（写操作和执行默认关闭）。
+- **v2.0.3** (2026-11-25)
+  - Release 说明只描述自包含绿色版 `Vector-v2.0.3-win-x64.zip`（无轻量包），没有另列功能清单。
+  - 同标签提交还包括：贴图总开关热键、启动/撤销/恢复前的热键自检、注册失败时保留原热键并显示 Win32 错误码、注销失败写日志、导入前校验热键，以及贴图注册结果、导入编辑状态、幽灵撤销、全局热键显示和侧栏长文案换行等修复；并用 GitHub Actions 发布绿色版。
+- **v2.0.2** (2026-11-19)
+  - 多显示器跨屏手势轨迹完整显示：放宽 `WM_GETMINMAXINFO`，窗口与画布覆盖整个虚拟屏幕。
+  - 框选或手势截图后原位贴图。
+  - 125%–250% DPI 下像素级对齐，并修复剪贴板贴图在高分屏上发糊。
+  - 用 `DwmFlush` 消除截屏残影，并加上单飞守卫与 250ms 超时。
+  - 快捷键框选遮罩覆盖整块虚拟屏幕；剪贴板贴图落到鼠标所在显示器的工作区中心。
+  - 仓库没有 v2.0.1 的 tag 或 GitHub Release，因此不把它列为已发布版本。此前 README 写的 2026-09-29「空闲手势遮罩误报 `QUNS_BUSY`」修复，包含在 v2.0.2 的初始开源提交里。v2.0.2 说明中的「2.0.1 → 2.0.2」只是相对更早构建的对照。
 
 ---
 
@@ -261,8 +292,10 @@ Download the single-file portable package from [Releases](https://github.com/lux
 
 | Package | Publish Mode | Runtime Requirement | Notes |
 | :--- | :--- | :--- | :--- |
-| `Vector-v2.1.0-win-x64.zip` | **Default Full** (`self-contained`) | None | Bundles .NET 8 runtime; ready to run out of the box |
-| `Vector-v2.1.0-win-x64-light.zip` | **Light** (`framework-dependent`) | **.NET 8 Desktop Runtime (x64)** | Significantly smaller download size |
+| [`Vector-v2.2.4-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.4/Vector-v2.2.4-win-x64.zip) | **Default Full** (`self-contained`) | None | Bundles .NET 8 runtime; ready to run out of the box |
+| [`Vector-v2.2.4-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.4/Vector-v2.2.4-win-x64-light.zip) | **Light** (`framework-dependent`) | **.NET 8 Desktop Runtime (x64)** | Significantly smaller download size |
+
+Light packages start at **v2.2.0** (`Vector-v2.2.0-win-x64-light.zip`). v2.1.0 and earlier ship the full zip only — there is no `v2.1.0-light` asset. The AI install prompt uses `Vector-v*-win-x64.zip` / `Vector-v*-win-x64-light.zip` and takes the real filenames from the latest release.
 
 <a id="ai-agent-install-en"></a>
 #### 🤖 AI Agent Install & MCP Setup Prompt
@@ -354,6 +387,9 @@ dotnet publish Vector.csproj -c Release -r win-x64 --self-contained false -p:Pub
 
 # Run full regression suite (build + GestureOverlayWindow contract tests + integration)
 python tests\run_all.py
+
+# CI restores/builds the app and tests\Vector.RegressionTests, then runs that
+# contract/unit host. It does not run the integration layer above and does not launch Vector.exe.
 ```
 
 ---
@@ -386,6 +422,11 @@ Start Vector and enable **MCP** in the Settings panel. If Vector is not running 
 
 Licensed under the [MIT License](LICENSE).
 
-- **v2.1.0** (2026-11-27): Responsive narrow layout, Settings overlay, custom scrollbars, target name/path display, complete ZH/EN i18n, native MCP server & `--mcp-bridge`, and light release build.
-- **v2.0.2** (2026-11-05): Multi-monitor gesture trace, in-place pixel-accurate pinning, HiDPI alignment, and `DwmFlush` capture sync.
-- **v2.0.1** (2026-09-29): Fixed idle gesture overlay triggering `QUNS_BUSY` fullscreen detection.
+- **v2.2.4** (2026-12-03): Activate no longer short-circuits when a shortcut has a working directory, so a saved directory and arguments take effect by launching a new instance. Toggle, and shortcuts without a working directory, are unchanged. Regression group 14 locks the decision table. Upgrading from 2.1.0 also includes the 2.2.3 hotkey-capture fix.
+- **v2.2.3** (2026-12-03): While a hotkey capture box is focused, Win32 registrations are suspended, so pressing an already-assigned chord (such as `Ctrl+1`) no longer fires the old binding. Leaving the box restores them and reports a conflict immediately; save-time validation remains. Resume skips entries that changed during the suspend.
+- **v2.2.2** (2026-11-30): Elevated restart waits up to 5 seconds for the single-instance mutex instead of exiting while the old process still holds it. A failed pin-hotkey registration rolls back to the previous registration. New regression groups cover the gesture lifecycle and the MCP permission matrix.
+- **v2.2.1** (2026-11-29): Editing a shortcut no longer writes the wrong row or crashes when MCP deletes it externally. MCP tool permissions apply on the next call instead of freezing at connect time. Shutdown waits for cleanup with a bound. The gesture hook can be installed again after a failed install. Settings serialization happens under the save lock. Assembly version aligned to 2.2.1.
+- **v2.2.0** (2026-11-27): First release with both packages, `Vector-v2.2.0-win-x64.zip` and `Vector-v2.2.0-win-x64-light.zip`. The framework-dependent light build belongs here. The same tag also adds the responsive narrow layout, Settings overlay, custom scrollbars, and the two-line target name/path display (previously listed under v2.1.0).
+- **v2.1.0** (2026-11-26): Published asset is the self-contained `Vector-v2.1.0-win-x64.zip` only; there is no light package, and the release notes only describe that portable build. This tag includes the Simplified Chinese / English UI and the native MCP named-pipe server plus `--mcp-bridge` (write and execute off by default).
+- **v2.0.3** (2026-11-25): Release notes only describe the self-contained `Vector-v2.0.3-win-x64.zip` (no light package) and do not list a feature changelog. Commits in the tag also add the pin toggle hotkey, hotkey self-check before startup/undo/resume, preserving the previous hotkey and showing the Win32 error when registration fails, logging unregister failures, validating hotkeys before import, and fixes for pin registration result, import edit state, phantom undo, global hotkey display, and long sidebar labels, plus the GitHub Actions portable build.
+- **v2.0.2** (2026-11-19): Multi-monitor gesture traces cover the virtual screen (`WM_GETMINMAXINFO`), pins land on the captured rectangle, HiDPI alignment covers 125%–250% including clipboard pins, `DwmFlush` removes capture ghosts with a single-flight guard and a 250ms timeout, and the region overlay spans the virtual screen while clipboard pins center on the monitor under the cursor. There is no v2.0.1 tag or GitHub Release, so it is not listed as a published version. The idle-overlay `QUNS_BUSY` fix previously dated 2026-09-29 is in the v2.0.2 initial open-source commit. The note “2.0.1 → 2.0.2” only compares against an earlier build.
