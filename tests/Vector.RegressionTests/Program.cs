@@ -662,7 +662,7 @@ internal static class Program
             new ExportMaskUndoService(),
             new ExportMaskFileTypeDetector(),
             new ExportMaskLanguageService());
-        string path = Path.Combine(Path.GetTempPath(), "vector-export-mask-" + Guid.NewGuid().ToString("N") + ".json");
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "vector-export-mask-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
             controller.Settings.McpToken = secret;
@@ -786,7 +786,7 @@ internal static class Program
 
     private sealed class ExportMaskSettingsService : ISettingsService
     {
-        public string DataFolder => Path.GetTempPath();
+        public string DataFolder => System.IO.Path.GetTempPath();
         public Task<AppSettings> LoadAsync(CancellationToken ct = default) => Task.FromResult(new AppSettings());
         public Task SaveAsync(AppSettings settings, CancellationToken ct = default) => Task.CompletedTask;
         public Task LogAsync(string msg, CancellationToken ct = default) => Task.CompletedTask;
