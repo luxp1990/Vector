@@ -1,11 +1,11 @@
-# Vector — 全局快捷键与鼠标手势贴图工具 / Global Hotkey & Gesture Pin Tool (v2.2.4)
+# Vector — 全局快捷键与鼠标手势贴图工具 / Global Hotkey & Gesture Pin Tool (v2.2.5)
 
 [中文说明](#中文说明) | [English](#english)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![.NET 8.0](https://img.shields.io/badge/.NET-8.0--windows-purple.svg)](https://dotnet.microsoft.com/)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D6.svg)](https://www.microsoft.com/windows)
-[![Release: v2.2.4](https://img.shields.io/badge/Release-v2.2.4-green.svg)](https://github.com/luxp1990/Vector/releases/tag/v2.2.4)
+[![Release: v2.2.5](https://img.shields.io/badge/Release-v2.2.5-green.svg)](https://github.com/luxp1990/Vector/releases/tag/v2.2.5)
 
 ---
 
@@ -59,8 +59,8 @@
 
 | 发布包 | 发布模式 | 运行环境要求 | 特点说明 |
 | :--- | :--- | :--- | :--- |
-| [`Vector-v2.2.4-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.4/Vector-v2.2.4-win-x64.zip) | **默认完整版** (`self-contained`) | 无需预装 .NET | 内置 .NET 8 运行时，开箱即用 |
-| [`Vector-v2.2.4-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.4/Vector-v2.2.4-win-x64-light.zip) | **轻量版** (`framework-dependent`) | 需预装 **.NET 8 Desktop Runtime (x64)** | 依赖系统运行时，体积显著更小 |
+| [`Vector-v2.2.5-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.5/Vector-v2.2.5-win-x64.zip) | **默认完整版** (`self-contained`) | 无需预装 .NET | 内置 .NET 8 运行时，开箱即用 |
+| [`Vector-v2.2.5-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.5/Vector-v2.2.5-win-x64-light.zip) | **轻量版** (`framework-dependent`) | 需预装 **.NET 8 Desktop Runtime (x64)** | 依赖系统运行时，体积显著更小 |
 
 轻量包从 **v2.2.0** 才有（`Vector-v2.2.0-win-x64-light.zip` 起）。v2.1.0 及更早的 Release 只有完整版，不存在 `v2.1.0-light` 这类文件。上面的 AI 安装 Prompt 使用 `Vector-v*-win-x64.zip` / `Vector-v*-win-x64-light.zip`，由最新 Release 的实际资产决定文件名。
 
@@ -204,6 +204,9 @@ python tests\run_all.py
 
 本项目采用 [MIT License](LICENSE) 开源协议。
 
+- **v2.2.5** (2026-12-12)
+  - **安全修复**：主界面导出配置此前会把 MCP token 明文写进导出文件；现与 MCP `export_config` 共用脱敏，导出的 `McpToken` 为 `***`，导入 `***` 时保留当前令牌。旧版导出的配置文件含明文 token，建议升级并轮换 token。
+  - README 对齐已发布版本与下载包；CI 新增回归测试宿主（契约/单元层），组 15 锁定导出脱敏行为；图标脚本去掉本机绝对路径，图标重新生成（16/32/48/256 四档）。
 - **v2.2.4** (2026-12-03)
   - 修复默认 Activate 策略在目标已运行时只激活旧窗口，导致新保存的工作目录和参数不生效。显式设置了工作目录时会按新目录新开实例；Toggle，以及未设置工作目录的快捷键，行为不变。
   - 新增回归测试组 14，锁定上述判定。
@@ -292,8 +295,8 @@ Download the single-file portable package from [Releases](https://github.com/lux
 
 | Package | Publish Mode | Runtime Requirement | Notes |
 | :--- | :--- | :--- | :--- |
-| [`Vector-v2.2.4-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.4/Vector-v2.2.4-win-x64.zip) | **Default Full** (`self-contained`) | None | Bundles .NET 8 runtime; ready to run out of the box |
-| [`Vector-v2.2.4-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.4/Vector-v2.2.4-win-x64-light.zip) | **Light** (`framework-dependent`) | **.NET 8 Desktop Runtime (x64)** | Significantly smaller download size |
+| [`Vector-v2.2.5-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.5/Vector-v2.2.5-win-x64.zip) | **Default Full** (`self-contained`) | None | Bundles .NET 8 runtime; ready to run out of the box |
+| [`Vector-v2.2.5-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.5/Vector-v2.2.5-win-x64-light.zip) | **Light** (`framework-dependent`) | **.NET 8 Desktop Runtime (x64)** | Significantly smaller download size |
 
 Light packages start at **v2.2.0** (`Vector-v2.2.0-win-x64-light.zip`). v2.1.0 and earlier ship the full zip only — there is no `v2.1.0-light` asset. The AI install prompt uses `Vector-v*-win-x64.zip` / `Vector-v*-win-x64-light.zip` and takes the real filenames from the latest release.
 
@@ -422,6 +425,7 @@ Start Vector and enable **MCP** in the Settings panel. If Vector is not running 
 
 Licensed under the [MIT License](LICENSE).
 
+- **v2.2.5** (2026-12-12): **Security fix** — UI config export previously wrote the MCP token in plaintext into the exported file; it now shares the MCP `export_config` masking, exporting `McpToken` as `***`, and importing `***` keeps the current token. Config files exported by older versions contain the plaintext token; upgrading and rotating the token is recommended. README aligned with the published release and packages; CI now builds and runs the regression-test host (contract/unit layer), with group 15 locking the export-masking behavior; icon script no longer uses a machine-local absolute path and icons were regenerated (16/32/48/256).
 - **v2.2.4** (2026-12-03): Activate no longer short-circuits when a shortcut has a working directory, so a saved directory and arguments take effect by launching a new instance. Toggle, and shortcuts without a working directory, are unchanged. Regression group 14 locks the decision table. Upgrading from 2.1.0 also includes the 2.2.3 hotkey-capture fix.
 - **v2.2.3** (2026-12-03): While a hotkey capture box is focused, Win32 registrations are suspended, so pressing an already-assigned chord (such as `Ctrl+1`) no longer fires the old binding. Leaving the box restores them and reports a conflict immediately; save-time validation remains. Resume skips entries that changed during the suspend.
 - **v2.2.2** (2026-11-30): Elevated restart waits up to 5 seconds for the single-instance mutex instead of exiting while the old process still holds it. A failed pin-hotkey registration rolls back to the previous registration. New regression groups cover the gesture lifecycle and the MCP permission matrix.
