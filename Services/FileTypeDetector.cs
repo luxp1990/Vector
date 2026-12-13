@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
@@ -15,28 +16,43 @@ public class FileTypeDetector : IFileTypeDetector
         _settingsService = settingsService;
     }
 
-    public string Detect(string target)
+    public string Detect(string target) => Detect(
+        target,
+        path => ResolveShortcutDetails(path).Target,
+        ResolveUrlShortcut);
+
+    internal static string Detect(
+        string target, Func<string, string> resolveShortcutTarget, Func<string, string> resolveUrlShortcut)
     {
         if (string.IsNullOrWhiteSpace(target)) return ShortcutTypes.Program;
         target = target.Trim();
+
+        // Classify the path, not the launch arguments. Damaged/cyclic shell links fall back
+        // to the original link; cap the traversal for aliases that spell the same path differently.
+        const int maxShortcutHops = 16;
+        string original = target;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (target.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+        {
+            if (seen.Count >= maxShortcutHops || !seen.Add(target))
+            {
+                target = original;
+                break;
+            }
+            var next = resolveShortcutTarget(target);
+            if (string.IsNullOrWhiteSpace(next) || string.Equals(next, target, StringComparison.OrdinalIgnoreCase))
+                break;
+            target = next;
+        }
 
         if (target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
             target.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
             target.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
             return ShortcutTypes.Web;
 
-        // ✅ 1.0.5: .lnk 快捷方式 → 解开看真实目标再判断类型
-        if (target.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
-        {
-            var resolved = ResolveShortcut(target);
-            if (!string.Equals(resolved, target, StringComparison.OrdinalIgnoreCase))
-                return Detect(resolved);
-        }
-
-        // ✅ 1.0.5: .url Internet 快捷方式 → 读 URL= 行判断为网页
         if (target.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
         {
-            var url = ResolveUrlShortcut(target);
+            var url = resolveUrlShortcut(target);
             if (!string.IsNullOrEmpty(url))
                 return ShortcutTypes.Web;
         }
