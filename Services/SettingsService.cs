@@ -50,7 +50,7 @@ public class SettingsService : ISettingsService
         return new AppSettings();
     }
 
-    public async Task SaveAsync(AppSettings settings, CancellationToken ct = default)
+    public async Task<bool> SaveAsync(AppSettings settings, CancellationToken ct = default)
     {
         string? temporaryPath = null;
         bool lockAcquired = false;
@@ -63,10 +63,12 @@ public class SettingsService : ISettingsService
             await File.WriteAllTextAsync(temporaryPath, json, ct);
             File.Move(temporaryPath, _configPath, overwrite: true);
             temporaryPath = null;
+            return true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await LogAsync($"保存配置失败: {ex.Message}", ct);
+            return false;
         }
         finally
         {

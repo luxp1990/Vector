@@ -115,6 +115,7 @@ internal static class Program
         Group5FreshWindow();
         Group6Teardown();
         Group7ConcurrentSettingsSaves();
+        Task.Run(SettingsFailureRecoveryAsync).GetAwaiter().GetResult();
         Group8ClipboardImage();
         Group9CaptureRect();
         Group10PinRightClick();
@@ -503,6 +504,40 @@ internal static class Program
     }
 
     // ── 组 7：多个界面开关快速保存，不得留下半写入配置 ───────────────────────
+    private static async Task SettingsFailureRecoveryAsync()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "VectorRegression-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var service = new SettingsService(directory);
+            const string key = "Ctrl+Alt+F10";
+            await service.SaveAsync(new AppSettings { GlobalHotKey = key });
+            var hotkeys = new ExportMaskHotkeyService { GlobalAvailable = false };
+            using var controller = new VectorController(service, hotkeys, new ExportMaskExecutorService(),
+                new ExportMaskUndoService(), new ExportMaskFileTypeDetector(), new ExportMaskLanguageService());
+            var failed = await controller.LoadAsync();
+            Check("7.2 全局热键冲突保留配置并报告失败", failed.Contains(key) &&
+                controller.Settings.GlobalHotKey == key && (await service.LoadAsync()).GlobalHotKey == key);
+            hotkeys.GlobalAvailable = true;
+            Check("7.3 恢复后重试全局热键", controller.ReregisterShortcutsAfterResume().Count == 0);
+
+            string blocker = AppPaths.ConfigPathIn(directory) + ".tmp";
+            Directory.CreateDirectory(blocker);
+            var shortcut = new ShortcutConfig { Key = "Ctrl+Alt+F9", Target = "example.exe" };
+            var result = await controller.AddShortcutAsync(shortcut);
+            Check("7.4 写入失败不能报告成功", !result.Success && controller.HasUnsavedChanges &&
+                controller.Shortcuts.Count == 1 && (await service.LoadAsync()).LocalShortcuts.Count == 0);
+            Directory.Delete(blocker);
+            var retry = await controller.UpdateShortcutAsync(0, shortcut);
+            Check("7.5 重试成功后完整落盘", retry.Success && !controller.HasUnsavedChanges &&
+                (await service.LoadAsync()).LocalShortcuts.Single().Key == shortcut.Key);
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static void Group7ConcurrentSettingsSaves()
     {
         Section("[组 7] 并发保存设置 —— 最终配置必须是完整有效的 JSON");
@@ -795,7 +830,7 @@ internal static class Program
     {
         public string DataFolder => System.IO.Path.GetTempPath();
         public Task<AppSettings> LoadAsync(CancellationToken ct = default) => Task.FromResult(new AppSettings());
-        public Task SaveAsync(AppSettings settings, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<bool> SaveAsync(AppSettings settings, CancellationToken ct = default) => Task.FromResult(true);
         public Task LogAsync(string msg, CancellationToken ct = default) => Task.CompletedTask;
     }
 
@@ -803,6 +838,8 @@ internal static class Program
     {
         public AppSettings Settings { get; } = new();
         public System.Collections.ObjectModel.ObservableCollection<ShortcutConfig> Shortcuts { get; } = new();
+        public bool HasUnsavedChanges => false;
+        public event EventHandler? SettingsSaveFailed { add { } remove { } }
         public bool IsListening => false;
         public bool HotkeysPausedByGlobal => false;
 
@@ -845,7 +882,7 @@ internal static class Program
     {
         public string DataFolder => System.IO.Path.GetTempPath();
         public Task<AppSettings> LoadAsync(CancellationToken ct = default) => Task.FromResult(new AppSettings());
-        public Task SaveAsync(AppSettings settings, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<bool> SaveAsync(AppSettings settings, CancellationToken ct = default) => Task.FromResult(true);
         public Task LogAsync(string msg, CancellationToken ct = default) => Task.CompletedTask;
     }
 
@@ -892,7 +929,8 @@ internal static class Program
 
         public void Initialize(IntPtr hwnd) { }
         public void ProcessMessage(IntPtr wParam) { }
-        public bool RegisterGlobal(string keyStr) => true;
+        public bool GlobalAvailable { get; set; } = true;
+        public bool RegisterGlobal(string keyStr) => GlobalAvailable;
         public List<string> RegisterAll(IEnumerable<ShortcutConfig> shortcuts) => new();
         public void UnregisterAll() { }
         public bool RegisterSingle(ShortcutConfig cfg, int id) => true;

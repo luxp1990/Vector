@@ -139,6 +139,7 @@
 
     <!-- MainWindow Messages & Filters -->
     <sys:String x:Key="Msg_InitFailed_Format">Initialization failed: {0}</sys:String>
+    <sys:String x:Key="Msg_SettingsSaveFailed">Changes are active in memory only. Check disk space and write permissions, then edit and save a shortcut again to persist all changes.</sys:String>
     <sys:String x:Key="Msg_HotkeysRegisterFailed_Format">The following hotkeys failed to register (may be in use):&#10;{0}</sys:String>
     <sys:String x:Key="Msg_ResumeHotkeysRegisterFailed_Format">The following hotkeys failed to re-register after resume (may be in use):&#10;{0}</sys:String>
     <sys:String x:Key="Msg_PinHotkeyRegisterFailed">Pin hotkey registration failed. Please choose another key combo in Pin Settings.</sys:String>

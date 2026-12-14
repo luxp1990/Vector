@@ -97,6 +97,7 @@ public partial class MainWindow : Window
         // 撤销栈状态变化时刷新按钮启用态
         _undoService.StateChanged += (_, _) => UpdateUndoButtonState();
         _languageService.LanguageChanged += OnLanguageChanged;
+        _controller.SettingsSaveFailed += OnSettingsSaveFailed;
         _controller.ShortcutsChanged += OnControllerShortcutsChanged;
         _controller.ListeningChanged += OnControllerListeningChanged;
         _controller.SettingsImported += OnControllerSettingsImported;
@@ -140,6 +141,13 @@ public partial class MainWindow : Window
             if (_editingIndex >= 0)
                 BtnCancelEdit_Click(null!, null!);
         };
+    }
+
+    private void OnSettingsSaveFailed(object? sender, EventArgs e)
+    {
+        if (Dispatcher.HasShutdownStarted) return;
+        System.Windows.MessageBox.Show(_languageService.GetString("Msg_SettingsSaveFailed"),
+            _languageService.GetString("Common_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private void OnControllerShortcutsChanged(object? sender, EventArgs e)
@@ -338,6 +346,7 @@ public partial class MainWindow : Window
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _languageService.LanguageChanged -= OnLanguageChanged;
+        _controller.SettingsSaveFailed -= OnSettingsSaveFailed;
         _controller.ShortcutsChanged -= OnControllerShortcutsChanged;
         _controller.ListeningChanged -= OnControllerListeningChanged;
         _controller.SettingsImported -= OnControllerSettingsImported;
@@ -1563,6 +1572,12 @@ public partial class MainWindow : Window
                         _languageService.GetString("Msg_ImportFailedTitle"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
+                    return;
+                }
+
+                if (!result.Success)
+                {
+                    OnSettingsSaveFailed(this, EventArgs.Empty);
                     return;
                 }
 

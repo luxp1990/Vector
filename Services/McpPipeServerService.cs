@@ -777,6 +777,8 @@ public sealed class McpPipeServerService : IMcpPipeServerService
                     throw new ArgumentOutOfRangeException(nameof(index), $"Shortcut index {index} is out of range (0..{_controller.Shortcuts.Count - 1}).");
 
                 var failedKeys = await _controller.DeleteShortcutAtAsync(index, ct);
+                if (_controller.HasUnsavedChanges)
+                    throw new IOException("Changes applied in memory only. Failed to save settings.");
                 return new
                 {
                     success = true,
@@ -807,6 +809,8 @@ public sealed class McpPipeServerService : IMcpPipeServerService
                 ValidateMcpAccess(token);
 
                 var failedKeys = await _controller.SetListeningAsync(enabled, ct);
+                if (_controller.HasUnsavedChanges)
+                    throw new IOException("Changes applied in memory only. Failed to save settings.");
                 return new
                 {
                     success = true,

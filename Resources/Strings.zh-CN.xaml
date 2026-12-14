@@ -139,6 +139,7 @@
 
     <!-- MainWindow Messages & Filters -->
     <sys:String x:Key="Msg_InitFailed_Format">初始化失败: {0}</sys:String>
+    <sys:String x:Key="Msg_SettingsSaveFailed">更改仅在本次运行中生效，尚未写入配置文件。请检查磁盘空间和写入权限，再编辑并保存任一快捷键以保存全部更改。</sys:String>
     <sys:String x:Key="Msg_HotkeysRegisterFailed_Format">以下快捷键注册失败（可能被占用）：&#10;{0}</sys:String>
     <sys:String x:Key="Msg_ResumeHotkeysRegisterFailed_Format">系统恢复后以下快捷键重新注册失败（可能被占用）：&#10;{0}</sys:String>
     <sys:String x:Key="Msg_PinHotkeyRegisterFailed">贴图快捷键注册失败，请在贴图设置中更换组合键</sys:String>

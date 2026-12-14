@@ -36,6 +36,8 @@ public interface IVectorController
     bool IsListening { get; }
     bool HotkeysPausedByGlobal { get; }
 
+    bool HasUnsavedChanges { get; }
+    event EventHandler? SettingsSaveFailed;
     event EventHandler? ShortcutsChanged;
     event EventHandler? ListeningChanged;
     event EventHandler<ImportSettingsResult>? SettingsImported;
