@@ -8,6 +8,6 @@ public interface ISettingsService
     string DataFolder { get; }
 
     Task<AppSettings> LoadAsync(CancellationToken ct = default);
-    Task SaveAsync(AppSettings settings, CancellationToken ct = default);
+    Task<bool> SaveAsync(AppSettings settings, CancellationToken ct = default);
     Task LogAsync(string msg, CancellationToken ct = default);
 }

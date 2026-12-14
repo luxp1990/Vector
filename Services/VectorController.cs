@@ -65,11 +65,9 @@ public sealed class VectorController : IVectorController, IDisposable
             _settings.Pin?.ToggleHotkey,
             "startup");
 
-        if (_settings.GlobalHotKey != "None" && !_hotkeyService.RegisterGlobal(_settings.GlobalHotKey))
-        {
-            _settings.GlobalHotKey = "None";
-            await _settingsService.SaveAsync(_settings, ct);
-        }
+        // A temporary registration conflict must not change the saved preference.
+        bool globalFailed = _settings.GlobalHotKey != "None" &&
+            !_hotkeyService.RegisterGlobal(_settings.GlobalHotKey);
 
         _settings.Pin ??= new PinSettings();
         _settings.Coexistence ??= new HotkeyCoexistenceSettings();
@@ -81,6 +79,9 @@ public sealed class VectorController : IVectorController, IDisposable
         IReadOnlyList<string> failedKeys = _isListening
             ? _hotkeyService.RegisterAll(_settings.LocalShortcuts)
             : Array.Empty<string>();
+
+        if (globalFailed)
+            failedKeys = failedKeys.Prepend(_settings.GlobalHotKey).ToArray();
 
         _undoService.Clear();
         ShortcutsChanged?.Invoke(this, EventArgs.Empty);
@@ -97,8 +98,21 @@ public sealed class VectorController : IVectorController, IDisposable
         ListeningChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public Task SaveSettingsAsync(CancellationToken ct = default)
-        => _settingsService.SaveAsync(_settings, ct);
+    public bool HasUnsavedChanges { get; private set; }
+    public event EventHandler? SettingsSaveFailed;
+
+    private async Task<bool> TrySaveAsync(CancellationToken ct)
+    {
+        bool saved = await _settingsService.SaveAsync(_settings, ct);
+        HasUnsavedChanges = !saved;
+        return saved;
+    }
+
+    public async Task SaveSettingsAsync(CancellationToken ct = default)
+    {
+        if (!await TrySaveAsync(ct))
+            SettingsSaveFailed?.Invoke(this, EventArgs.Empty);
+    }
 
     public async Task<ShortcutOperationResult> AddShortcutAsync(ShortcutConfig cfg, CancellationToken ct = default)
     {
@@ -159,9 +173,12 @@ public sealed class VectorController : IVectorController, IDisposable
             UndoOperationType.Add,
             _languageService.Format("Undo_Desc_Add", normalized.Key));
 
-        await _settingsService.SaveAsync(_settings, ct);
+        bool saved = await TrySaveAsync(ct);
         ShortcutsChanged?.Invoke(this, EventArgs.Empty);
-        return new ShortcutOperationResult(true);
+        return saved
+            ? new ShortcutOperationResult(true)
+            : new ShortcutOperationResult(false, _languageService.GetString("Common_Warning"),
+                _languageService.GetString("Msg_SettingsSaveFailed"));
     }
 
     public async Task<ShortcutOperationResult> UpdateShortcutAsync(int index, ShortcutConfig cfg, CancellationToken ct = default)
@@ -234,9 +251,12 @@ public sealed class VectorController : IVectorController, IDisposable
             UndoOperationType.Update,
             _languageService.Format("Undo_Desc_Edit", oldCfg.Key));
 
-        await _settingsService.SaveAsync(_settings, ct);
+        bool saved = await TrySaveAsync(ct);
         ShortcutsChanged?.Invoke(this, EventArgs.Empty);
-        return new ShortcutOperationResult(true);
+        return saved
+            ? new ShortcutOperationResult(true)
+            : new ShortcutOperationResult(false, _languageService.GetString("Common_Warning"),
+                _languageService.GetString("Msg_SettingsSaveFailed"));
     }
 
     public async Task<IReadOnlyList<string>> DeleteShortcutsAsync(IReadOnlyList<ShortcutConfig> items, CancellationToken ct = default)
@@ -259,7 +279,7 @@ public sealed class VectorController : IVectorController, IDisposable
             ? _hotkeyService.RegisterAll(_settings.LocalShortcuts)
             : Array.Empty<string>();
 
-        await _settingsService.SaveAsync(_settings, ct);
+        await SaveSettingsAsync(ct);
         ShortcutsChanged?.Invoke(this, EventArgs.Empty);
         return failedKeys;
     }
@@ -276,7 +296,7 @@ public sealed class VectorController : IVectorController, IDisposable
         _settings.HotkeysEnabled = enabled;
         _hotkeysPausedByGlobal = false;
         var failedKeys = ApplyListeningStateInternal();
-        await _settingsService.SaveAsync(_settings, ct);
+        await SaveSettingsAsync(ct);
         return failedKeys;
     }
 
@@ -314,12 +334,13 @@ public sealed class VectorController : IVectorController, IDisposable
             _settings.Pin?.ToggleHotkey,
             "resume");
 
-        if (_settings.GlobalHotKey != "None")
-            _hotkeyService.RegisterGlobal(_settings.GlobalHotKey);
+        bool globalFailed = _settings.GlobalHotKey != "None" &&
+            !_hotkeyService.RegisterGlobal(_settings.GlobalHotKey);
 
-        return _isListening
+        IReadOnlyList<string> failedKeys = _isListening
             ? _hotkeyService.RegisterAll(_settings.LocalShortcuts)
             : Array.Empty<string>();
+        return globalFailed ? failedKeys.Prepend(_settings.GlobalHotKey).ToArray() : failedKeys;
     }
 
     public void Execute(ShortcutConfig cfg)
@@ -359,7 +380,7 @@ public sealed class VectorController : IVectorController, IDisposable
             ? _hotkeyService.RegisterAll(_settings.LocalShortcuts)
             : Array.Empty<string>();
 
-        await _settingsService.SaveAsync(_settings, ct);
+        await SaveSettingsAsync(ct);
         ShortcutsChanged?.Invoke(this, EventArgs.Empty);
         return new UndoOperationResult(entry.Description, failedKeys);
     }
@@ -412,10 +433,10 @@ public sealed class VectorController : IVectorController, IDisposable
             ? _hotkeyService.RegisterAll(_settings.LocalShortcuts)
             : Array.Empty<string>();
 
-        await _settingsService.SaveAsync(_settings, ct);
+        bool saved = await TrySaveAsync(ct);
         _undoService.Clear();
         var result = new ImportSettingsResult(
-            true,
+            saved,
             GlobalHotkeyFail: globalHotkeyFail,
             FailedLocalKeys: failedKeys);
         ShortcutsChanged?.Invoke(this, EventArgs.Empty);
@@ -455,8 +476,10 @@ public sealed class VectorController : IVectorController, IDisposable
         if (_hotkeyService.RegisterGlobal(normalized))
         {
             _settings.GlobalHotKey = normalized;
-            await _settingsService.SaveAsync(_settings, ct);
-            return new GlobalHotkeyResult(true);
+            return await TrySaveAsync(ct)
+                ? new GlobalHotkeyResult(true)
+                : new GlobalHotkeyResult(false, _languageService.GetString("Common_Warning"),
+                    _languageService.GetString("Msg_SettingsSaveFailed"));
         }
 
         int errorCode = _hotkeyService.LastRegisterError;
@@ -566,7 +589,7 @@ public sealed class VectorController : IVectorController, IDisposable
         _hotkeyService.SetDiagnosticLogging(enabled);
         _executorService.SetDiagnosticLogging(enabled);
         _ = _settingsService.LogAsync($"Hotkey diagnostic logging {(enabled ? "enabled" : "disabled")}");
-        _ = _settingsService.SaveAsync(_settings);
+        _ = SaveSettingsAsync();
     }
 
     public void SetCoexistenceEnabled(bool enabled)
@@ -577,7 +600,7 @@ public sealed class VectorController : IVectorController, IDisposable
 
         _settings.Coexistence.Enabled = enabled;
         _ = _settingsService.LogAsync($"Hotkey coexistence {(enabled ? "enabled" : "disabled")}");
-        _ = _settingsService.SaveAsync(_settings);
+        _ = SaveSettingsAsync();
     }
 
     public void SetMcpEnabled(bool enabled)
@@ -587,7 +610,7 @@ public sealed class VectorController : IVectorController, IDisposable
 
         _settings.McpEnabled = enabled;
         _ = _settingsService.LogAsync($"MCP server {(enabled ? "enabled" : "disabled")}");
-        _ = _settingsService.SaveAsync(_settings);
+        _ = SaveSettingsAsync();
     }
 
     public void SetMcpAllowWrites(bool enabled)
@@ -597,7 +620,7 @@ public sealed class VectorController : IVectorController, IDisposable
 
         _settings.McpAllowWrites = enabled;
         _ = _settingsService.LogAsync($"MCP write tools {(enabled ? "enabled" : "disabled")}");
-        _ = _settingsService.SaveAsync(_settings);
+        _ = SaveSettingsAsync();
     }
 
     public void SetMcpAllowExecute(bool enabled)
@@ -607,7 +630,7 @@ public sealed class VectorController : IVectorController, IDisposable
 
         _settings.McpAllowExecute = enabled;
         _ = _settingsService.LogAsync($"MCP execute tool {(enabled ? "enabled" : "disabled")}");
-        _ = _settingsService.SaveAsync(_settings);
+        _ = SaveSettingsAsync();
     }
 
     public string RegenerateMcpToken()
@@ -616,7 +639,7 @@ public sealed class VectorController : IVectorController, IDisposable
             .ToLowerInvariant();
         _settings.McpToken = token;
         _ = _settingsService.LogAsync("MCP token regenerated");
-        _ = _settingsService.SaveAsync(_settings);
+        _ = SaveSettingsAsync();
         return token;
     }
 
@@ -627,7 +650,7 @@ public sealed class VectorController : IVectorController, IDisposable
 
         _settings.Language = language;
         _languageService.Apply(language);
-        _ = _settingsService.SaveAsync(_settings);
+        _ = SaveSettingsAsync();
     }
 
     public async Task SetStartupDelayAsync(int seconds, CancellationToken ct = default)
@@ -637,7 +660,7 @@ public sealed class VectorController : IVectorController, IDisposable
             return;
 
         _settings.StartupDelaySeconds = clamped;
-        await _settingsService.SaveAsync(_settings, ct);
+        await SaveSettingsAsync(ct);
     }
 
     private string? ValidateImportedSettings(AppSettings imported)
