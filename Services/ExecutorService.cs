@@ -319,7 +319,7 @@ public class ExecutorService : IExecutorService
     /// 比如 "D:\Program Files\app.exe" 没引号时 CommandLineToArgvW 会拆成
     /// ["D:\Program", "Files\app.exe"]。这里通过智能拼接恢复原始 fileName。
     /// </remarks>
-    private static (string FileName, string Arguments) ParseCommandLine(string commandLine)
+    internal static (string FileName, string Arguments) ParseCommandLine(string commandLine)
     {
         if (string.IsNullOrWhiteSpace(commandLine))
             return (string.Empty, string.Empty);
@@ -345,45 +345,29 @@ public class ExecutorService : IExecutorService
             // 策略：找到第一个 arg 在原始字符串中的位置，再推断真实的 fileName 边界
             string fileName = ExtractRealFileName(trimmed, args);
 
-            // ✅ 1.0.5: 截取 arguments
-            // 用 fileName 在 trimmed 中的实际结束位置向后取，而不是用 args[0].Length
-            string arguments = string.Empty;
-            if (args.Length > 1)
-            {
-                int fileNameStart = trimmed.IndexOf(args[0], StringComparison.Ordinal);
-                if (fileNameStart < 0)
-                {
-                    // 找不到 args[0] —— args[0] 可能是从带空格路径中错误拆出来的片段
-                    // 这时用 fileName 的实际长度来定位
-                    fileNameStart = trimmed.IndexOf(fileName, StringComparison.Ordinal);
-                }
-                if (fileNameStart >= 0)
-                {
-                    int startIdx = fileNameStart + fileName.Length;
-                    if (startIdx <= trimmed.Length)
-                    {
-                        arguments = trimmed.Substring(startIdx);
-                        // ✅ 1.0.5: 双 trim——剥离可能残留的引号（fileNameStart 命中了带引号版本）和前导空白
-                        arguments = arguments.Trim('"').Trim();
-                    }
-                    else
-                    {
-                        arguments = string.Join(" ", args.Skip(1));
-                    }
-                }
-                else
-                {
-                    // fallback：拼接剩余 args
-                    arguments = string.Join(" ", args.Skip(1));
-                }
-            }
-
-            return (fileName, arguments);
+            return (fileName, ExtractOriginalArguments(trimmed, fileName, args));
         }
         finally
         {
             LocalFree(argv);
         }
+    }
+
+    internal static string ExtractOriginalArguments(string commandLine, string fileName, string[] parsed)
+    {
+        if (parsed.Length <= 1)
+            return string.Empty;
+
+        // The closing quote around argv[0] belongs to the executable token.
+        // Quotes after the separator belong to the user's arguments, even at the end.
+        string quotedFileName = $"\"{fileName}\"";
+        if (commandLine.StartsWith(quotedFileName, StringComparison.Ordinal))
+            return commandLine[quotedFileName.Length..].TrimStart();
+
+        if (commandLine.StartsWith(fileName, StringComparison.Ordinal))
+            return commandLine[fileName.Length..].TrimStart();
+
+        return string.Join(" ", parsed.Skip(1));
     }
 
     /// <summary>

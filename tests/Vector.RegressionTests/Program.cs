@@ -124,6 +124,27 @@ internal static class Program
         Group14RunStrategyWorkingDirectory();
         Group15ExportMasksMcpToken();
         Group16ShortcutDetection();
+        Group17PreserveInlineArguments();
+    }
+
+    private static void Group17PreserveInlineArguments()
+    {
+        Section("[组 17] Preserve legacy inline argument quoting");
+        var quoted = ExecutorService.ParseCommandLine(
+            @"""C:\Program Files\Vector.exe"" --input ""C:\My Files\document.txt""");
+        Check("17.1 quoted executable and quoted final argument",
+            quoted.FileName == @"C:\Program Files\Vector.exe"
+            && quoted.Arguments == @"--input ""C:\My Files\document.txt""");
+
+        var plain = ExecutorService.ParseCommandLine("Vector.exe --title \"hello world\"");
+        Check("17.2 plain executable preserves final quote",
+            plain.FileName == "Vector.exe" && plain.Arguments == "--title \"hello world\"");
+
+        var empty = ExecutorService.ParseCommandLine("Vector.exe \"\"");
+        Check("17.3 preserve an explicit empty final argument", empty.Arguments == "\"\"");
+
+        var noArgs = ExecutorService.ParseCommandLine("Vector.exe");
+        Check("17.4 no user arguments stay empty", noArgs.Arguments.Length == 0);
     }
 
     private static void Group16ShortcutDetection()
