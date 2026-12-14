@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using System.IO;
+using Path = System.IO.Path;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -122,6 +123,62 @@ internal static class Program
         Group13McpAccessGating();
         Group14RunStrategyWorkingDirectory();
         Group15ExportMasksMcpToken();
+        Group16ShortcutDetection();
+        Group17PreserveInlineArguments();
+    }
+
+    private static void Group17PreserveInlineArguments()
+    {
+        Section("[组 17] Preserve legacy inline argument quoting");
+        var quoted = ExecutorService.ParseCommandLine(
+            @"""C:\Program Files\Vector.exe"" --input ""C:\My Files\document.txt""");
+        Check("17.1 quoted executable and quoted final argument",
+            quoted.FileName == @"C:\Program Files\Vector.exe"
+            && quoted.Arguments == @"--input ""C:\My Files\document.txt""");
+
+        var plain = ExecutorService.ParseCommandLine("Vector.exe --title \"hello world\"");
+        Check("17.2 plain executable preserves final quote",
+            plain.FileName == "Vector.exe" && plain.Arguments == "--title \"hello world\"");
+
+        var empty = ExecutorService.ParseCommandLine("Vector.exe \"\"");
+        Check("17.3 preserve an explicit empty final argument", empty.Arguments == "\"\"");
+
+        var noArgs = ExecutorService.ParseCommandLine("Vector.exe");
+        Check("17.4 no user arguments stay empty", noArgs.Arguments.Length == 0);
+    }
+
+    private static void Group16ShortcutDetection()
+    {
+        Console.WriteLine("\n[16] Windows shortcut target detection");
+        string dir = Path.Combine(Path.GetTempPath(), $"Vector-Detect-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string first = Path.Combine(dir, "first.lnk");
+            string second = Path.Combine(dir, "second.lnk");
+            string doc = Path.Combine(dir, "example document.txt");
+            File.WriteAllText(first, "");
+            File.WriteAllText(second, "");
+            File.WriteAllText(doc, "sample");
+            Check("16.1 link chain resolves to document",
+                FileTypeDetector.Detect(first, path => path == first ? second : doc, _ => "") == ShortcutTypes.File);
+            Check("16.2 link resolves to directory",
+                FileTypeDetector.Detect(first, _ => dir, _ => "") == ShortcutTypes.Folder);
+            Check("16.3 link resolves to Internet shortcut",
+                FileTypeDetector.Detect(first, _ => Path.ChangeExtension(first, ".url"), _ => "https://example.invalid/") == ShortcutTypes.Web);
+            int calls = 0;
+            var cycle = FileTypeDetector.Detect(first, path =>
+            {
+                calls++;
+                return path == first ? second : first;
+            }, _ => "");
+            Check("16.4 cyclic links terminate and fall back to original file",
+                calls == 2 && cycle == ShortcutTypes.File);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     private static void Group9CaptureRect()
