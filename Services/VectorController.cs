@@ -108,9 +108,15 @@ public sealed class VectorController : IVectorController, IDisposable
         return saved;
     }
 
-    public async Task SaveSettingsAsync(CancellationToken ct = default)
+    public Task SaveSettingsAsync(CancellationToken ct = default)
+        => SaveSettingsAsync(notifyOnSaveFailure: true, ct);
+
+    private async Task SaveSettingsAsync(bool notifyOnSaveFailure, CancellationToken ct)
     {
-        if (!await TrySaveAsync(ct))
+        // Non-UI callers (MCP) pass notifyOnSaveFailure=false: the event shows
+        // a modal dialog on the UI thread, which would block their response
+        // and report the same failure a second time.
+        if (!await TrySaveAsync(ct) && notifyOnSaveFailure)
             SettingsSaveFailed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -259,7 +265,7 @@ public sealed class VectorController : IVectorController, IDisposable
                 _languageService.GetString("Msg_SettingsSaveFailed"));
     }
 
-    public async Task<IReadOnlyList<string>> DeleteShortcutsAsync(IReadOnlyList<ShortcutConfig> items, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> DeleteShortcutsAsync(IReadOnlyList<ShortcutConfig> items, CancellationToken ct = default, bool notifyOnSaveFailure = true)
     {
         if (items.Count == 0)
             return Array.Empty<string>();
@@ -279,24 +285,24 @@ public sealed class VectorController : IVectorController, IDisposable
             ? _hotkeyService.RegisterAll(_settings.LocalShortcuts)
             : Array.Empty<string>();
 
-        await SaveSettingsAsync(ct);
+        await SaveSettingsAsync(notifyOnSaveFailure, ct);
         ShortcutsChanged?.Invoke(this, EventArgs.Empty);
         return failedKeys;
     }
 
-    public Task<IReadOnlyList<string>> DeleteShortcutAtAsync(int index, CancellationToken ct = default)
+    public Task<IReadOnlyList<string>> DeleteShortcutAtAsync(int index, CancellationToken ct = default, bool notifyOnSaveFailure = true)
     {
         if (index < 0 || index >= _settings.LocalShortcuts.Count)
             throw new ArgumentOutOfRangeException(nameof(index));
-        return DeleteShortcutsAsync(new[] { _settings.LocalShortcuts[index] }, ct);
+        return DeleteShortcutsAsync(new[] { _settings.LocalShortcuts[index] }, ct, notifyOnSaveFailure);
     }
 
-    public async Task<IReadOnlyList<string>> SetListeningAsync(bool enabled, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> SetListeningAsync(bool enabled, CancellationToken ct = default, bool notifyOnSaveFailure = true)
     {
         _settings.HotkeysEnabled = enabled;
         _hotkeysPausedByGlobal = false;
         var failedKeys = ApplyListeningStateInternal();
-        await SaveSettingsAsync(ct);
+        await SaveSettingsAsync(notifyOnSaveFailure, ct);
         return failedKeys;
     }
 
@@ -473,13 +479,33 @@ public sealed class VectorController : IVectorController, IDisposable
             }
         }
 
+        string oldKey = _settings.GlobalHotKey;
         if (_hotkeyService.RegisterGlobal(normalized))
         {
             _settings.GlobalHotKey = normalized;
-            return await TrySaveAsync(ct)
-                ? new GlobalHotkeyResult(true)
-                : new GlobalHotkeyResult(false, _languageService.GetString("Common_Warning"),
-                    _languageService.GetString("Msg_SettingsSaveFailed"));
+            bool hadUnsavedChanges = HasUnsavedChanges;
+            if (await TrySaveAsync(ct))
+                return new GlobalHotkeyResult(true);
+
+            // Persisting failed: roll the registration and the in-memory
+            // setting back to the old key so registration, UI and the config
+            // file all agree on the old key, instead of the new key staying
+            // live while the UI and config show the old one.
+            if (_hotkeyService.RegisterGlobal(oldKey))
+            {
+                _settings.GlobalHotKey = oldKey;
+                HasUnsavedChanges = hadUnsavedChanges;
+                return new GlobalHotkeyResult(false, _languageService.GetString("Common_Warning"),
+                    _languageService.GetString("Msg_GlobalHotkeySaveFailedRolledBack"));
+            }
+
+            // Rolling back failed too (the old key was grabbed in between):
+            // keep the new key in settings and tell the UI to keep showing
+            // it. It is active in memory only (HasUnsavedChanges) until a
+            // later save succeeds.
+            return new GlobalHotkeyResult(false, _languageService.GetString("Common_Warning"),
+                _languageService.GetString("Msg_SettingsSaveFailed"),
+                AppliedInMemory: true);
         }
 
         int errorCode = _hotkeyService.LastRegisterError;

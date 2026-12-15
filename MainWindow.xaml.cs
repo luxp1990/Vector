@@ -995,7 +995,10 @@ public partial class MainWindow : Window
         {
             System.Windows.MessageBox.Show(result.ErrorMessage!, result.ErrorTitle!,
                 MessageBoxButton.OK, MessageBoxImage.Warning);
-            TxtGlobalKey.Text = oldKey == "None" ? "" : oldKey;
+            // Normally a failure rolls back to the old key everywhere; if the
+            // new key stayed registered in memory, keep showing the new key.
+            string shownKey = result.AppliedInMemory ? newKey : oldKey;
+            TxtGlobalKey.Text = shownKey == "None" ? "" : shownKey;
             if (result.FocusInput)
                 TxtGlobalKey.Focus();
         }

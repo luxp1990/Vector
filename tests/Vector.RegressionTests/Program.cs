@@ -531,6 +531,36 @@ internal static class Program
             var retry = await controller.UpdateShortcutAsync(0, shortcut);
             Check("7.5 重试成功后完整落盘", retry.Success && !controller.HasUnsavedChanges &&
                 (await service.LoadAsync()).LocalShortcuts.Single().Key == shortcut.Key);
+
+            int saveFailedEvents = 0;
+            controller.SettingsSaveFailed += (_, _) => saveFailedEvents++;
+            Directory.CreateDirectory(blocker);
+            var globalResult = await controller.SetGlobalHotkeyAsync("Ctrl+Alt+F11");
+            Check("7.6 全局热键保存失败时注册/设置/配置三方回滚旧键",
+                !globalResult.Success && !globalResult.AppliedInMemory && saveFailedEvents == 0 &&
+                controller.Settings.GlobalHotKey == key && hotkeys.RegisteredGlobalKey == key &&
+                (await service.LoadAsync()).GlobalHotKey == key && !controller.HasUnsavedChanges,
+                $"settings={controller.Settings.GlobalHotKey} registered={hotkeys.RegisteredGlobalKey}");
+
+            await controller.SetListeningAsync(false, notifyOnSaveFailure: false);
+            Check("7.7 MCP 开关保存失败不触发模态框事件、只留未保存标记",
+                saveFailedEvents == 0 && controller.HasUnsavedChanges);
+            await controller.DeleteShortcutAtAsync(0, notifyOnSaveFailure: false);
+            Check("7.8 MCP 删除保存失败不触发模态框事件",
+                saveFailedEvents == 0 && controller.HasUnsavedChanges && controller.Shortcuts.Count == 0);
+
+            await controller.SetListeningAsync(true);
+            Check("7.9 UI 开关保存失败仍触发提示事件", saveFailedEvents == 1);
+
+            Directory.Delete(blocker);
+            await controller.SaveSettingsAsync();
+            Check("7.10 恢复后保存成功清除未保存标记",
+                !controller.HasUnsavedChanges && saveFailedEvents == 1);
+            var globalRetry = await controller.SetGlobalHotkeyAsync("Ctrl+Alt+F11");
+            Check("7.11 全局热键保存成功后注册/设置/配置同为新键",
+                globalRetry.Success && controller.Settings.GlobalHotKey == "Ctrl+Alt+F11" &&
+                hotkeys.RegisteredGlobalKey == "Ctrl+Alt+F11" &&
+                (await service.LoadAsync()).GlobalHotKey == "Ctrl+Alt+F11");
         }
         finally
         {
@@ -853,9 +883,9 @@ internal static class Program
         public Task SaveSettingsAsync(CancellationToken ct = default) => Task.CompletedTask;
         public Task<ShortcutOperationResult> AddShortcutAsync(ShortcutConfig cfg, CancellationToken ct = default) => Task.FromResult(new ShortcutOperationResult(true));
         public Task<ShortcutOperationResult> UpdateShortcutAsync(int index, ShortcutConfig cfg, CancellationToken ct = default) => Task.FromResult(new ShortcutOperationResult(true));
-        public Task<IReadOnlyList<string>> DeleteShortcutsAsync(IReadOnlyList<ShortcutConfig> items, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
-        public Task<IReadOnlyList<string>> DeleteShortcutAtAsync(int index, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
-        public Task<IReadOnlyList<string>> SetListeningAsync(bool enabled, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        public Task<IReadOnlyList<string>> DeleteShortcutsAsync(IReadOnlyList<ShortcutConfig> items, CancellationToken ct = default, bool notifyOnSaveFailure = true) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        public Task<IReadOnlyList<string>> DeleteShortcutAtAsync(int index, CancellationToken ct = default, bool notifyOnSaveFailure = true) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        public Task<IReadOnlyList<string>> SetListeningAsync(bool enabled, CancellationToken ct = default, bool notifyOnSaveFailure = true) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
         public IReadOnlyList<string> SetHotkeysPausedByGlobal(bool paused) => Array.Empty<string>();
         public IReadOnlyList<string> ReregisterShortcutsAfterResume() => Array.Empty<string>();
         public void Execute(ShortcutConfig cfg) { }
@@ -930,7 +960,13 @@ internal static class Program
         public void Initialize(IntPtr hwnd) { }
         public void ProcessMessage(IntPtr wParam) { }
         public bool GlobalAvailable { get; set; } = true;
-        public bool RegisterGlobal(string keyStr) => GlobalAvailable;
+        public string? RegisteredGlobalKey { get; private set; }
+        public bool RegisterGlobal(string keyStr)
+        {
+            if (!GlobalAvailable) return false;
+            RegisteredGlobalKey = keyStr;
+            return true;
+        }
         public List<string> RegisterAll(IEnumerable<ShortcutConfig> shortcuts) => new();
         public void UnregisterAll() { }
         public bool RegisterSingle(ShortcutConfig cfg, int id) => true;
