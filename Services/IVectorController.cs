@@ -27,7 +27,11 @@ public sealed record GlobalHotkeyResult(
     bool Success,
     string? ErrorTitle = null,
     string? ErrorMessage = null,
-    bool FocusInput = false);
+    bool FocusInput = false,
+    // True only when the new key is registered and held in memory but could
+    // not be persisted and rolling the registration back also failed: the UI
+    // must keep showing the new key so registration, settings and UI agree.
+    bool AppliedInMemory = false);
 
 public interface IVectorController
 {
@@ -49,10 +53,12 @@ public interface IVectorController
 
     Task<ShortcutOperationResult> AddShortcutAsync(ShortcutConfig cfg, CancellationToken ct = default);
     Task<ShortcutOperationResult> UpdateShortcutAsync(int index, ShortcutConfig cfg, CancellationToken ct = default);
-    Task<IReadOnlyList<string>> DeleteShortcutsAsync(IReadOnlyList<ShortcutConfig> items, CancellationToken ct = default);
-    Task<IReadOnlyList<string>> DeleteShortcutAtAsync(int index, CancellationToken ct = default);
+    // notifyOnSaveFailure=false is for non-UI callers (MCP): they report the
+    // failure themselves via HasUnsavedChanges, so no modal dialog may fire.
+    Task<IReadOnlyList<string>> DeleteShortcutsAsync(IReadOnlyList<ShortcutConfig> items, CancellationToken ct = default, bool notifyOnSaveFailure = true);
+    Task<IReadOnlyList<string>> DeleteShortcutAtAsync(int index, CancellationToken ct = default, bool notifyOnSaveFailure = true);
 
-    Task<IReadOnlyList<string>> SetListeningAsync(bool enabled, CancellationToken ct = default);
+    Task<IReadOnlyList<string>> SetListeningAsync(bool enabled, CancellationToken ct = default, bool notifyOnSaveFailure = true);
     IReadOnlyList<string> SetHotkeysPausedByGlobal(bool paused);
     IReadOnlyList<string> ReregisterShortcutsAfterResume();
 
