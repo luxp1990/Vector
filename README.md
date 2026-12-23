@@ -1,11 +1,11 @@
-# Vector — 全局快捷键与鼠标手势贴图工具 / Global Hotkey & Gesture Pin Tool (v2.2.7)
+# Vector — 全局快捷键与鼠标手势贴图工具 / Global Hotkey & Gesture Pin Tool (v2.2.8)
 
 [中文说明](#中文说明) | [English](#english)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![.NET 8.0](https://img.shields.io/badge/.NET-8.0--windows-purple.svg)](https://dotnet.microsoft.com/)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D6.svg)](https://www.microsoft.com/windows)
-[![Release: v2.2.7](https://img.shields.io/badge/Release-v2.2.7-green.svg)](https://github.com/luxp1990/Vector/releases/tag/v2.2.7)
+[![Release: v2.2.8](https://img.shields.io/badge/Release-v2.2.8-green.svg)](https://github.com/luxp1990/Vector/releases/tag/v2.2.8)
 
 ---
 
@@ -59,8 +59,8 @@
 
 | 发布包 | 发布模式 | 运行环境要求 | 特点说明 |
 | :--- | :--- | :--- | :--- |
-| [`Vector-v2.2.7-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.7/Vector-v2.2.7-win-x64.zip) | **默认完整版** (`self-contained`) | 无需预装 .NET | 内置 .NET 8 运行时，开箱即用 |
-| [`Vector-v2.2.7-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.7/Vector-v2.2.7-win-x64-light.zip) | **轻量版** (`framework-dependent`) | 需预装 **.NET 8 Desktop Runtime (x64)** | 依赖系统运行时，体积显著更小 |
+| [`Vector-v2.2.8-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.8/Vector-v2.2.8-win-x64.zip) | **默认完整版** (`self-contained`) | 无需预装 .NET | 内置 .NET 8 运行时，开箱即用 |
+| [`Vector-v2.2.8-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.8/Vector-v2.2.8-win-x64-light.zip) | **轻量版** (`framework-dependent`) | 需预装 **.NET 8 Desktop Runtime (x64)** | 依赖系统运行时，体积显著更小 |
 
 轻量包从 **v2.2.0** 才有（`Vector-v2.2.0-win-x64-light.zip` 起）。v2.1.0 及更早的 Release 只有完整版，不存在 `v2.1.0-light` 这类文件。上面的 AI 安装 Prompt 使用 `Vector-v*-win-x64.zip` / `Vector-v*-win-x64-light.zip`，由最新 Release 的实际资产决定文件名。
 
@@ -204,6 +204,10 @@ python tests\run_all.py
 
 本项目采用 [MIT License](LICENSE) 开源协议。
 
+- **v2.2.8** (2026-12-24)
+  - 切换便携模式后，本次运行的后续设置立即写到新目录；退出便携模式后不会重新生成旧配置。
+  - 热键编辑后恢复注册失败可以重试；导入被占用的全局热键时，不会留下旧绑定或阻塞本地快捷键。
+  - 贴图设置未能写入磁盘时，只提示本次运行生效，不再接着显示保存成功。
 - **v2.2.7** (2026-12-15)
   - 全局热键在启动或系统恢复时注册失败（被占用）不再改写已保存的配置，冲突键会明确报告；设置保存失败（磁盘满/无写权限）不再假报成功，界面与 MCP 都会上报「仅内存生效」。
   - 全局热键保存失败时注册、界面与配置文件三方一致回滚旧键，不再出现新键已生效而界面/配置显示旧键。
@@ -304,8 +308,8 @@ Download the single-file portable package from [Releases](https://github.com/lux
 
 | Package | Publish Mode | Runtime Requirement | Notes |
 | :--- | :--- | :--- | :--- |
-| [`Vector-v2.2.7-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.7/Vector-v2.2.7-win-x64.zip) | **Default Full** (`self-contained`) | None | Bundles .NET 8 runtime; ready to run out of the box |
-| [`Vector-v2.2.7-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.7/Vector-v2.2.7-win-x64-light.zip) | **Light** (`framework-dependent`) | **.NET 8 Desktop Runtime (x64)** | Significantly smaller download size |
+| [`Vector-v2.2.8-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.8/Vector-v2.2.8-win-x64.zip) | **Default Full** (`self-contained`) | None | Bundles .NET 8 runtime; ready to run out of the box |
+| [`Vector-v2.2.8-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.8/Vector-v2.2.8-win-x64-light.zip) | **Light** (`framework-dependent`) | **.NET 8 Desktop Runtime (x64)** | Significantly smaller download size |
 
 Light packages start at **v2.2.0** (`Vector-v2.2.0-win-x64-light.zip`). v2.1.0 and earlier ship the full zip only — there is no `v2.1.0-light` asset. The AI install prompt uses `Vector-v*-win-x64.zip` / `Vector-v*-win-x64-light.zip` and takes the real filenames from the latest release.
 
@@ -434,6 +438,7 @@ Start Vector and enable **MCP** in the Settings panel. If Vector is not running 
 
 Licensed under the [MIT License](LICENSE).
 
+- **v2.2.8** (2026-12-24): Switching into or out of portable mode immediately sends subsequent settings writes to the new location. A global hotkey that fails to re-register after editing can be retried; importing an occupied hotkey no longer leaves the previous binding active or blocks local shortcuts. Pin settings now display only the save-failure notification when they take effect in memory only.
 - **v2.2.7** (2026-12-15): A global hotkey that fails to register at startup or after resume (already in use) no longer rewrites the saved preference, and the conflicting key is reported; settings save failures (full disk / no write permission) are no longer reported as success — the UI and MCP both surface them as active-in-memory-only. If saving a new global hotkey fails, registration, UI and config roll back to the old key consistently instead of the new key staying live while UI/config show the old one. MCP `delete_shortcut` / `set_listening` save failures are reported once through MCP, without a modal dialog blocking the response first. Regression group 7 checks 7.2-7.11 lock this in.
 - **v2.2.6** (2026-12-14): Shortcut (.lnk) classification now reads only the target path instead of appending launch arguments, so links to programs, files, folders, or Internet shortcuts that carry arguments are classified correctly, and cyclic .lnk references terminate with a fallback instead of recursing forever. Launch-argument parsing preserves quoting — quoted paths with spaces, a quoted final argument, and an explicit empty argument (`""`) are kept as written. Regression groups 16 and 17 lock this in.
 - **v2.2.5** (2026-12-12): **Security fix** — UI config export previously wrote the MCP token in plaintext into the exported file; it now shares the MCP `export_config` masking, exporting `McpToken` as `***`, and importing `***` keeps the current token. Config files exported by older versions contain the plaintext token; upgrading and rotating the token is recommended. README aligned with the published release and packages; CI now builds and runs the regression-test host (contract/unit layer), with group 15 locking the export-masking behavior; icon script no longer uses a machine-local absolute path and icons were regenerated (16/32/48/256).
