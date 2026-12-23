@@ -9,5 +9,6 @@ public interface ISettingsService
 
     Task<AppSettings> LoadAsync(CancellationToken ct = default);
     Task<bool> SaveAsync(AppSettings settings, CancellationToken ct = default);
+    Task SwitchPortableModeAsync(bool portable, AppSettings settings, CancellationToken ct = default);
     Task LogAsync(string msg, CancellationToken ct = default);
 }

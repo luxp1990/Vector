@@ -347,10 +347,11 @@ public class HotkeyService : IHotkeyService
         Log($"Hotkeys suspended: count={_suspendedHotkeys.Count}");
     }
 
-    public void ResumeAll()
+    public IReadOnlyList<string> ResumeAll()
     {
         if (!_suspended)
-            return;
+            return Array.Empty<string>();
+        var failed = new List<string>();
 
         foreach (var (id, mods, key) in _suspendedHotkeys)
         {
@@ -363,6 +364,18 @@ public class HotkeyService : IHotkeyService
             }
             if (!RegisterNative(id, mods, key, $"resume:{id}"))
             {
+                failed.Add(string.Concat((mods & 2) != 0 ? "Ctrl+" : "", (mods & 1) != 0 ? "Alt+" : "",
+                    (mods & 4) != 0 ? "Shift+" : "", (mods & 8) != 0 ? "Win+" : "", key));
+                // The OS declined the registration. Drop only the applied
+                // mapping; desired chords remain available for a real retry.
+                if (id == _globalHotkeyId) { _globalHotkeyId = 0; _globalHotkeySignature = string.Empty; }
+                if (id == _pinToggleId) { _pinToggleId = 0; _pinToggleSignature = string.Empty; }
+                if (id == _pinSnapshotId) { _pinSnapshotId = 0; _pinSnapshotSignature = string.Empty; }
+                if (id == _pinClipboardId) { _pinClipboardId = 0; _pinClipboardSignature = string.Empty; }
+                _registeredIds.Remove(id);
+                _hotkeyMap.Remove(id);
+                foreach (var logicalId in _logicalToActualId.Where(p => p.Value == id).Select(p => p.Key).ToArray())
+                    _logicalToActualId.Remove(logicalId);
                 Log($"Hotkey resume failed: id={id} chord={mods:X2}:{(uint)key:X2} win32={LastRegisterError}", always: true);
             }
         }
@@ -370,6 +383,7 @@ public class HotkeyService : IHotkeyService
         _suspendedHotkeys.Clear();
         _suspended = false;
         Log("Hotkeys resumed");
+        return failed;
     }
 
     private bool IsSuspendedEntryCurrent(int id, uint mods, Keys key)

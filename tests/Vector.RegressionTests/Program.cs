@@ -115,6 +115,8 @@ internal static class Program
         Group5FreshWindow();
         Group6Teardown();
         Group7ConcurrentSettingsSaves();
+        Task.Run(PortableRoundTripAsync).GetAwaiter().GetResult();
+        HotkeyCaptureContention();
         Task.Run(SettingsFailureRecoveryAsync).GetAwaiter().GetResult();
         Group8ClipboardImage();
         Group9CaptureRect();
@@ -552,20 +554,92 @@ internal static class Program
             await controller.SetListeningAsync(true);
             Check("7.9 UI 开关保存失败仍触发提示事件", saveFailedEvents == 1);
 
+            bool pinWriteFailed = !await controller.SaveSettingsAsync();
+            Check("7.9a failed pin preference save reports false and raises one failure", pinWriteFailed && saveFailedEvents == 2);
             Directory.Delete(blocker);
-            await controller.SaveSettingsAsync();
+            bool savedOnRetry = await controller.SaveSettingsAsync();
             Check("7.10 恢复后保存成功清除未保存标记",
-                !controller.HasUnsavedChanges && saveFailedEvents == 1);
+                savedOnRetry && !controller.HasUnsavedChanges && saveFailedEvents == 2);
             var globalRetry = await controller.SetGlobalHotkeyAsync("Ctrl+Alt+F11");
             Check("7.11 全局热键保存成功后注册/设置/配置同为新键",
                 globalRetry.Success && controller.Settings.GlobalHotKey == "Ctrl+Alt+F11" &&
                 hotkeys.RegisteredGlobalKey == "Ctrl+Alt+F11" &&
                 (await service.LoadAsync()).GlobalHotKey == "Ctrl+Alt+F11");
+            var imported = new AppSettings { GlobalHotKey = key };
+            imported.LocalShortcuts.Add(new ShortcutConfig { Key = "Ctrl+Alt+F11", Target = "example.exe" });
+            hotkeys.GlobalAvailable = false;
+            var partial = await controller.ImportFromJsonAsync(JsonSerializer.Serialize(imported));
+            Check("7.17 imported conflict keeps B pending and releases old A for locals", partial.Success &&
+                partial.GlobalHotkeyFail == key && partial.FailedLocalKeys?.Count == 0 &&
+                hotkeys.RegisteredGlobalKey == "None" && controller.Settings.GlobalHotKey == key &&
+                (await service.LoadAsync()).GlobalHotKey == key);
+            hotkeys.GlobalAvailable = true;
+            Check("7.18 pending imported global can be retried", (await controller.SetGlobalHotkeyAsync(key)).Success &&
+                hotkeys.RegisteredGlobalKey == key);
         }
         finally
         {
             if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static async Task PortableRoundTripAsync()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "VectorPortable-" + Guid.NewGuid().ToString("N"));
+        string user = Path.Combine(root, "user"), exe = Path.Combine(root, "exe");
+        SettingsService Open() => new(AppPaths.ResolveDataDirectory(exe, user), exe, user);
+        try
+        {
+            var service = Open();
+            var settings = new AppSettings { Theme = "original" };
+            await service.SaveAsync(settings);
+            await service.SwitchPortableModeAsync(true, settings);
+            settings.Theme = "after-enable";
+            await service.SaveAsync(settings);
+            var restarted = Open();
+            Check("7.12 enable portable, edit before restart", service.DataFolder == exe &&
+                restarted.DataFolder == exe && (await restarted.LoadAsync()).Theme == "after-enable");
+            File.WriteAllText(Path.Combine(exe, AppPaths.PortableMarkerFileName), "portable=1");
+            // A blocked destination must retain both current folder and boot selection.
+            string blocker = AppPaths.ConfigPathIn(user) + ".tmp";
+            Directory.CreateDirectory(blocker);
+            bool failed = false;
+            try { await restarted.SwitchPortableModeAsync(false, settings); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failed = true; }
+            Check("7.13 failed migration leaves source active", failed && Open().DataFolder == exe &&
+                restarted.DataFolder == exe && (await restarted.LoadAsync()).Theme == "after-enable");
+            Directory.Delete(blocker);
+            await restarted.SwitchPortableModeAsync(false, settings);
+            settings.Theme = "after-disable";
+            await restarted.SaveAsync(settings);
+            var normal = Open();
+            Check("7.14 disable portable, edit before restart", restarted.DataFolder == user &&
+                normal.DataFolder == user && (await normal.LoadAsync()).Theme == "after-disable" &&
+                !File.Exists(AppPaths.ConfigPathIn(exe)));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    private static void HotkeyCaptureContention()
+    {
+        // Two invisible windows compete for the same chord on the Windows CI desktop.
+        using var first = new HwndSource(new HwndSourceParameters("Vector test owner") { ParentWindow = new IntPtr(-3) });
+        using var second = new HwndSource(new HwndSourceParameters("Vector test contender") { ParentWindow = new IntPtr(-3) });
+        var owner = new HotkeyService(); owner.Initialize(first.Handle);
+        var contender = new HotkeyService(); contender.Initialize(second.Handle);
+        const string chord = "Ctrl+Alt+Shift+F22";
+        try
+        {
+            bool initial = owner.RegisterGlobal(chord);
+            owner.SuspendAll();
+            bool grabbed = contender.RegisterGlobal(chord);
+            var failed = owner.ResumeAll();
+            Check("7.15 failed resume is reported; same key cannot falsely succeed",
+                initial && grabbed && failed.Contains(chord) && !owner.RegisterGlobal(chord));
+            contender.RegisterGlobal("None");
+            Check("7.16 retry acquires released key at OS level", owner.RegisterGlobal(chord) && !contender.RegisterGlobal(chord));
+        }
+        finally { owner.RegisterGlobal("None"); contender.RegisterGlobal("None"); }
     }
 
     private static void Group7ConcurrentSettingsSaves()
@@ -859,6 +933,7 @@ internal static class Program
     private sealed class StubSettingsService : ISettingsService
     {
         public string DataFolder => System.IO.Path.GetTempPath();
+        public Task SwitchPortableModeAsync(bool portable, AppSettings settings, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<AppSettings> LoadAsync(CancellationToken ct = default) => Task.FromResult(new AppSettings());
         public Task<bool> SaveAsync(AppSettings settings, CancellationToken ct = default) => Task.FromResult(true);
         public Task LogAsync(string msg, CancellationToken ct = default) => Task.CompletedTask;
@@ -880,7 +955,7 @@ internal static class Program
 
         public Task<IReadOnlyList<string>> LoadAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
         public void ResetToDefaultSettings() { }
-        public Task SaveSettingsAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task<bool> SaveSettingsAsync(CancellationToken ct = default) => Task.FromResult(true);
         public Task<ShortcutOperationResult> AddShortcutAsync(ShortcutConfig cfg, CancellationToken ct = default) => Task.FromResult(new ShortcutOperationResult(true));
         public Task<ShortcutOperationResult> UpdateShortcutAsync(int index, ShortcutConfig cfg, CancellationToken ct = default) => Task.FromResult(new ShortcutOperationResult(true));
         public Task<IReadOnlyList<string>> DeleteShortcutsAsync(IReadOnlyList<ShortcutConfig> items, CancellationToken ct = default, bool notifyOnSaveFailure = true) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
@@ -911,6 +986,7 @@ internal static class Program
     private sealed class ExportMaskSettingsService : ISettingsService
     {
         public string DataFolder => System.IO.Path.GetTempPath();
+        public Task SwitchPortableModeAsync(bool portable, AppSettings settings, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<AppSettings> LoadAsync(CancellationToken ct = default) => Task.FromResult(new AppSettings());
         public Task<bool> SaveAsync(AppSettings settings, CancellationToken ct = default) => Task.FromResult(true);
         public Task LogAsync(string msg, CancellationToken ct = default) => Task.CompletedTask;
@@ -963,11 +1039,12 @@ internal static class Program
         public string? RegisteredGlobalKey { get; private set; }
         public bool RegisterGlobal(string keyStr)
         {
-            if (!GlobalAvailable) return false;
+            if (keyStr != "None" && !GlobalAvailable) return false;
             RegisteredGlobalKey = keyStr;
             return true;
         }
-        public List<string> RegisterAll(IEnumerable<ShortcutConfig> shortcuts) => new();
+        public List<string> RegisterAll(IEnumerable<ShortcutConfig> shortcuts) =>
+            shortcuts.Where(x => x.Key == RegisteredGlobalKey).Select(x => x.Key).ToList();
         public void UnregisterAll() { }
         public bool RegisterSingle(ShortcutConfig cfg, int id) => true;
         public bool RegisterPinHotkeys(string snapshotKey, string clipboardKey) => true;
@@ -979,7 +1056,7 @@ internal static class Program
         public void SetPassthroughSignatures(IEnumerable<string> signatures) { }
         public void ResetNativeRegistrations() { }
         public void SuspendAll() { }
-        public void ResumeAll() { }
+        public IReadOnlyList<string> ResumeAll() => Array.Empty<string>();
         public string? GetHotkeyRejectReason(string keyStr) => null;
         public int LogInternalHotkeyConflicts(
             IEnumerable<ShortcutConfig> shortcuts,

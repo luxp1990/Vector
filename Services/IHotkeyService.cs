@@ -51,7 +51,7 @@ public interface IHotkeyService
     /// <summary>
     /// 恢复由 SuspendAll 暂停的 Win32 热键注册。
     /// </summary>
-    void ResumeAll();
+    IReadOnlyList<string> ResumeAll();
 
 
     /// <summary>

@@ -185,14 +185,13 @@ public partial class MainWindow : Window
     private void OnControllerSettingsImported(object? sender, ImportSettingsResult e)
     {
         if (Dispatcher == null || Dispatcher.HasShutdownStarted) return;
-        bool globalHotkeyFailed = e.GlobalHotkeyFail != null;
         if (Dispatcher.CheckAccess())
-            SyncImportedSettingsToUi(globalHotkeyFailed);
+            SyncImportedSettingsToUi();
         else
-            Dispatcher.BeginInvoke(new Action(() => SyncImportedSettingsToUi(globalHotkeyFailed)));
+            Dispatcher.BeginInvoke(new Action(() => SyncImportedSettingsToUi()));
     }
 
-    private void SyncImportedSettingsToUi(bool globalHotkeyFailed)
+    private void SyncImportedSettingsToUi()
     {
         // Bug 18: 先清除选中状态，避免引用断裂
         LvShortcuts.SelectedIndex = -1;
@@ -227,7 +226,7 @@ public partial class MainWindow : Window
         _foregroundMonitor?.TriggerCurrent();
 
         // Bug 18: 更新全局热键输入框（None → 空，勿假显示默认键）
-        TxtGlobalKey.Text = globalHotkeyFailed || settings.GlobalHotKey == "None" ? "" : settings.GlobalHotKey;
+        TxtGlobalKey.Text = settings.GlobalHotKey == "None" ? "" : settings.GlobalHotKey;
         TxtStartupDelay.Text = Math.Clamp(settings.StartupDelaySeconds, 0, 120).ToString();
 
         RefreshListView();
@@ -766,9 +765,22 @@ public partial class MainWindow : Window
         portableItem.CheckedChanged += async (s, ev) =>
         {
             if (_trayCheckSuppress) return;
-            // 先落盘现行目录，再拷到目标，避免启用便携后重启丢最近改动
-            await _controller.SaveSettingsAsync();
-            var msg = SettingsService.PreparePortableModeSwitch(portableItem.Checked, _languageService);
+            bool requested = portableItem.Checked;
+            portableItem.Enabled = false;
+            string msg;
+            bool success;
+            try
+            {
+                await _settingsService.SwitchPortableModeAsync(requested, _controller.Settings);
+                msg = _languageService.GetString(requested ? "Settings_Portable_Enabled" : "Settings_Portable_Disabled");
+                success = true;
+            }
+            catch (Exception ex)
+            {
+                msg = _languageService.Format("Settings_Portable_SwitchFailed_Format", ex.Message);
+                success = false;
+            }
+            finally { portableItem.Enabled = true; }
             var actual = AppPaths.IsPortableMode();
             if (portableItem.Checked != actual)
             {
@@ -776,7 +788,7 @@ public partial class MainWindow : Window
                 portableItem.Checked = actual;
                 _trayCheckSuppress = false;
             }
-            System.Windows.MessageBox.Show(msg, _languageService.GetString("Msg_PortableTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+            System.Windows.MessageBox.Show(msg, _languageService.GetString("Msg_PortableTitle"), MessageBoxButton.OK, success ? MessageBoxImage.Information : MessageBoxImage.Warning);
         };
         menu.Items.Add(portableItem);
 
@@ -1115,8 +1127,8 @@ public partial class MainWindow : Window
         TglPin.IsChecked = newSettings.Enabled;
         _suppressToggleSync = false;
         UpdateStatusUi();
-        await _controller.SaveSettingsAsync();
-        OnPinNoticeRequested(_languageService.GetString("Msg_PinSettingsSaved"));
+        if (await _controller.SaveSettingsAsync())
+            OnPinNoticeRequested(_languageService.GetString("Msg_PinSettingsSaved"));
     }
 
     private async void BtnAdd_Click(object sender, RoutedEventArgs e)
@@ -1798,7 +1810,9 @@ public partial class MainWindow : Window
             if (TxtLocalKey.IsKeyboardFocusWithin || TxtGlobalKey.IsKeyboardFocusWithin)
                 return;
 
-            _hotkeyService.ResumeAll();
+            var failed = _hotkeyService.ResumeAll();
+            if (failed.Count > 0)
+                OnPinNoticeRequested(_languageService.Format("Msg_ResumeHotkeysRegisterFailed_Format", string.Join(", ", failed)));
 
             // 仅在本地热键框失焦且焦点未移向保存按钮时提前提示冲突（点保存按钮时由保存路径统一校验）
             if (fromLocalBox && !BtnAdd.IsKeyboardFocusWithin)

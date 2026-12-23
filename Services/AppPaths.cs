@@ -25,21 +25,15 @@ public static class AppPaths
 
     /// <summary>当前应使用的数据目录（启动时决定）。</summary>
     public static string ResolveDataDirectory()
-    {
-        var exeDir = GetExeDirectory();
-        var portableMarker = Path.Combine(exeDir, PortableMarkerFileName);
-        var portableConfig = Path.Combine(exeDir, ConfigFileName);
-        if (File.Exists(portableMarker) || File.Exists(portableConfig))
-            return exeDir;
-        return GetAppDataDirectory();
-    }
+        => ResolveDataDirectory(GetExeDirectory(), GetAppDataDirectory());
 
-    public static bool IsPortableMode()
-    {
-        var exeDir = GetExeDirectory();
-        return File.Exists(Path.Combine(exeDir, PortableMarkerFileName))
-               || File.Exists(Path.Combine(exeDir, ConfigFileName));
-    }
+    public static string ResolveDataDirectory(string exeDir, string appDataDir)
+        => HasPortableConfig(exeDir) ? exeDir : appDataDir;
+
+    public static bool IsPortableMode() => HasPortableConfig(GetExeDirectory());
+
+    private static bool HasPortableConfig(string exeDir)
+        => File.Exists(Path.Combine(exeDir, PortableMarkerFileName)) || File.Exists(ConfigPathIn(exeDir));
 
     public static string ConfigPathIn(string dataDir) => Path.Combine(dataDir, ConfigFileName);
     public static string LogPathIn(string dataDir) => Path.Combine(dataDir, LogFileName);
