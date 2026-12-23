@@ -247,8 +247,8 @@
     <sys:String x:Key="Executor_Err_ExitCode_Format">退出码 {0}（非 0）</sys:String>
 
     <!-- SettingsService -->
-    <sys:String x:Key="Settings_Portable_Enabled">已启用便携模式（配置将保存在程序目录）。请重启 Vector 后生效。</sys:String>
-    <sys:String x:Key="Settings_Portable_Disabled">已关闭便携模式（配置改用用户目录）。请重启 Vector 后生效。</sys:String>
+    <sys:String x:Key="Settings_Portable_Enabled">已启用便携模式（配置将保存在程序目录）。</sys:String>
+    <sys:String x:Key="Settings_Portable_Disabled">已关闭便携模式（配置改用用户目录）。</sys:String>
     <sys:String x:Key="Settings_Portable_SwitchFailed_Format">切换失败：{0}</sys:String>
 
     <!-- MCP Settings -->

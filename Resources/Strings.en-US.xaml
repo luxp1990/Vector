@@ -247,8 +247,8 @@
     <sys:String x:Key="Executor_Err_ExitCode_Format">Exit code {0} (non-zero)</sys:String>
 
     <!-- SettingsService -->
-    <sys:String x:Key="Settings_Portable_Enabled">Portable mode enabled (config will be saved in app folder). Restart Vector to apply.</sys:String>
-    <sys:String x:Key="Settings_Portable_Disabled">Portable mode disabled (config will be saved in user folder). Restart Vector to apply.</sys:String>
+    <sys:String x:Key="Settings_Portable_Enabled">Portable mode enabled (config will be saved in app folder).</sys:String>
+    <sys:String x:Key="Settings_Portable_Disabled">Portable mode disabled (config will be saved in user folder).</sys:String>
     <sys:String x:Key="Settings_Portable_SwitchFailed_Format">Switch failed: {0}</sys:String>
 
     <!-- MCP Settings -->

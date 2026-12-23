@@ -49,7 +49,7 @@ public interface IVectorController
 
     Task<IReadOnlyList<string>> LoadAsync(CancellationToken ct = default);
     void ResetToDefaultSettings();
-    Task SaveSettingsAsync(CancellationToken ct = default);
+    Task<bool> SaveSettingsAsync(CancellationToken ct = default);
 
     Task<ShortcutOperationResult> AddShortcutAsync(ShortcutConfig cfg, CancellationToken ct = default);
     Task<ShortcutOperationResult> UpdateShortcutAsync(int index, ShortcutConfig cfg, CancellationToken ct = default);

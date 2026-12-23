@@ -10,27 +10,29 @@ namespace Vector.Services;
 
 public class SettingsService : ISettingsService
 {
-    private readonly string _configPath;
-    private readonly string _logPath;
+    private readonly string _exeDir;
+    private readonly string _appDataDir;
+    private string _dataFolder;
     private readonly SemaphoreSlim _saveLock = new(1, 1);
     private readonly SemaphoreSlim _logLock = new(1, 1);
 
-    public string DataFolder { get; }
+    public string DataFolder => Volatile.Read(ref _dataFolder);
 
-    public SettingsService(string dataFolder)
+    public SettingsService(string dataFolder, string? exeDir = null, string? appDataDir = null)
     {
-        DataFolder = dataFolder;
+        _dataFolder = dataFolder;
+        _exeDir = exeDir ?? AppPaths.GetExeDirectory();
+        _appDataDir = appDataDir ?? AppPaths.GetAppDataDirectory();
         Directory.CreateDirectory(dataFolder);
-        _configPath = AppPaths.ConfigPathIn(dataFolder);
-        _logPath = AppPaths.LogPathIn(dataFolder);
     }
 
     public async Task<AppSettings> LoadAsync(CancellationToken ct = default)
     {
         try
         {
-            if (!File.Exists(_configPath)) return new AppSettings();
-            var json = await File.ReadAllTextAsync(_configPath, ct);
+            var configPath = AppPaths.ConfigPathIn(DataFolder);
+            if (!File.Exists(configPath)) return new AppSettings();
+            var json = await File.ReadAllTextAsync(configPath, ct);
             var settings = JsonSerializer.Deserialize<AppSettings>(json);
             if (settings != null)
             {
@@ -52,17 +54,10 @@ public class SettingsService : ISettingsService
 
     public async Task<bool> SaveAsync(AppSettings settings, CancellationToken ct = default)
     {
-        string? temporaryPath = null;
-        bool lockAcquired = false;
+        await _saveLock.WaitAsync(ct);
         try
         {
-            await _saveLock.WaitAsync(ct);
-            lockAcquired = true;
-            var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
-            temporaryPath = _configPath + ".tmp";
-            await File.WriteAllTextAsync(temporaryPath, json, ct);
-            File.Move(temporaryPath, _configPath, overwrite: true);
-            temporaryPath = null;
+            await WriteConfigAsync(DataFolder, settings, ct);
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -70,14 +65,22 @@ public class SettingsService : ISettingsService
             await LogAsync($"保存配置失败: {ex.Message}", ct);
             return false;
         }
+        finally { _saveLock.Release(); }
+    }
+
+    private static async Task WriteConfigAsync(string folder, AppSettings settings, CancellationToken ct)
+    {
+        var path = AppPaths.ConfigPathIn(folder);
+        var temp = path + ".tmp";
+        try
+        {
+            var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+            await File.WriteAllTextAsync(temp, json, ct);
+            File.Move(temp, path, overwrite: true);
+        }
         finally
         {
-            if (temporaryPath is not null)
-            {
-                try { File.Delete(temporaryPath); } catch { }
-            }
-            if (lockAcquired)
-                _saveLock.Release();
+            try { File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }
 
@@ -88,7 +91,7 @@ public class SettingsService : ISettingsService
         await _logLock.WaitAsync(ct);
         try
         {
-            await File.AppendAllTextAsync(_logPath, line, ct);
+            await File.AppendAllTextAsync(AppPaths.LogPathIn(DataFolder), line, ct);
         }
         catch (Exception ex)
         {
@@ -100,51 +103,29 @@ public class SettingsService : ISettingsService
         }
     }
 
-    /// <summary>
-    /// 切换便携模式：写/删标记并拷贝 config.json。返回提示文案；需重启后路径才切换。
-    /// </summary>
-    public static string PreparePortableModeSwitch(bool enablePortable, ILanguageService? languageService = null)
+    // A save queued during migration must resolve its destination after this lock.
+    public async Task SwitchPortableModeAsync(bool portable, AppSettings settings, CancellationToken ct = default)
     {
-        var exeDir = AppPaths.GetExeDirectory();
-        var appData = AppPaths.GetAppDataDirectory();
-        var marker = Path.Combine(exeDir, AppPaths.PortableMarkerFileName);
-        var exeConfig = AppPaths.ConfigPathIn(exeDir);
-        var appConfig = AppPaths.ConfigPathIn(appData);
-
+        await _saveLock.WaitAsync(ct);
         try
         {
-            if (enablePortable)
+            var target = portable ? _exeDir : _appDataDir;
+            if (string.Equals(Path.GetFullPath(target), Path.GetFullPath(DataFolder), StringComparison.OrdinalIgnoreCase))
+                return;
+            Directory.CreateDirectory(target);
+            await WriteConfigAsync(target, settings, ct);
+            // A config beside the executable is itself the portable sentinel.
+            // On exit from portable mode, retire any legacy marker first: if
+            // the move fails the original config still selects the old folder.
+            if (!portable)
             {
-                Directory.CreateDirectory(exeDir);
-                if (File.Exists(appConfig))
-                    File.Copy(appConfig, exeConfig, overwrite: true);
-                else if (!File.Exists(exeConfig))
-                    File.WriteAllText(exeConfig, "{\n  \"Version\": 4,\n  \"LocalShortcuts\": [],\n  \"GlobalHotKey\": \"None\",\n  \"Theme\": \"Dark\",\n  \"RunAsAdmin\": false,\n  \"Pin\": {},\n  \"Coexistence\": {}\n}\n");
-                File.WriteAllText(marker, "portable=1\n");
-                return languageService?.GetString("Settings_Portable_Enabled")
-                    ?? "已启用便携模式（配置将保存在程序目录）。请重启 Vector 后生效。";
+                var exeConfig = AppPaths.ConfigPathIn(_exeDir);
+                File.Delete(Path.Combine(_exeDir, AppPaths.PortableMarkerFileName));
+                if (File.Exists(exeConfig))
+                    File.Move(exeConfig, exeConfig + ".bak", overwrite: true);
             }
-
-            if (File.Exists(marker))
-                File.Delete(marker);
-
-            // 关掉便携：把程序旁配置迁回 AppData，并改名 exe 旁文件，避免启动仍命中便携判定
-            Directory.CreateDirectory(appData);
-            if (File.Exists(exeConfig))
-            {
-                File.Copy(exeConfig, appConfig, overwrite: true);
-                var bak = exeConfig + ".bak";
-                if (File.Exists(bak)) File.Delete(bak);
-                File.Move(exeConfig, bak);
-            }
-
-            return languageService?.GetString("Settings_Portable_Disabled")
-                ?? "已关闭便携模式（配置改用用户目录）。请重启 Vector 后生效。";
+            Volatile.Write(ref _dataFolder, target);
         }
-        catch (Exception ex)
-        {
-            return languageService?.Format("Settings_Portable_SwitchFailed_Format", ex.Message)
-                ?? $"切换失败：{ex.Message}";
-        }
+        finally { _saveLock.Release(); }
     }
 }

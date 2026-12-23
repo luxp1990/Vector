@@ -108,16 +108,18 @@ public sealed class VectorController : IVectorController, IDisposable
         return saved;
     }
 
-    public Task SaveSettingsAsync(CancellationToken ct = default)
+    public Task<bool> SaveSettingsAsync(CancellationToken ct = default)
         => SaveSettingsAsync(notifyOnSaveFailure: true, ct);
 
-    private async Task SaveSettingsAsync(bool notifyOnSaveFailure, CancellationToken ct)
+    private async Task<bool> SaveSettingsAsync(bool notifyOnSaveFailure, CancellationToken ct)
     {
         // Non-UI callers (MCP) pass notifyOnSaveFailure=false: the event shows
         // a modal dialog on the UI thread, which would block their response
         // and report the same failure a second time.
-        if (!await TrySaveAsync(ct) && notifyOnSaveFailure)
+        bool saved = await TrySaveAsync(ct);
+        if (!saved && notifyOnSaveFailure)
             SettingsSaveFailed?.Invoke(this, EventArgs.Empty);
+        return saved;
     }
 
     public async Task<ShortcutOperationResult> AddShortcutAsync(ShortcutConfig cfg, CancellationToken ct = default)
@@ -426,7 +428,12 @@ public sealed class VectorController : IVectorController, IDisposable
         if (_settings.GlobalHotKey != "None" && !string.IsNullOrWhiteSpace(_settings.GlobalHotKey))
         {
             if (!_hotkeyService.RegisterGlobal(_settings.GlobalHotKey))
+            {
+                // Import replaces the whole configuration. Keep the requested
+                // chord for retry, but never leave the previous global active.
+                _hotkeyService.RegisterGlobal("None");
                 globalHotkeyFail = _settings.GlobalHotKey;
+            }
         }
         else
         {
