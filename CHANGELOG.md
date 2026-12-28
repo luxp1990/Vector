@@ -11,6 +11,8 @@ Vector is a free open-source project licensed under the [MIT License](LICENSE).
 
 ## [Unreleased]
 
+## [2.2.9] - 2026-12-28
+
 ### Fixed
 - 配置文件无法解析时，先把原 `config.json` 复制为带时间戳的 `config.json.corrupt-*` 再返回默认设置，避免下一次保存把仍可抢救的数据覆盖掉。若数据目录是程序目录，同时留下 `Vector.portable`，以免下次启动误判为非便携模式。
 - When `config.json` cannot be parsed, Vector now copies it to a timestamped `config.json.corrupt-*` backup before returning defaults, so the next save cannot wipe recoverable data. If the data folder is the executable directory, `Vector.portable` is left in place so the next launch stays in portable mode.

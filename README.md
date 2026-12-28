@@ -1,11 +1,11 @@
-# Vector — 全局快捷键与鼠标手势贴图工具 / Global Hotkey & Gesture Pin Tool (v2.2.8)
+# Vector — 全局快捷键与鼠标手势贴图工具 / Global Hotkey & Gesture Pin Tool (v2.2.9)
 
 [中文说明](#中文说明) | [English](#english)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![.NET 8.0](https://img.shields.io/badge/.NET-8.0--windows-purple.svg)](https://dotnet.microsoft.com/)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D6.svg)](https://www.microsoft.com/windows)
-[![Release: v2.2.8](https://img.shields.io/badge/Release-v2.2.8-green.svg)](https://github.com/luxp1990/Vector/releases/tag/v2.2.8)
+[![Release: v2.2.9](https://img.shields.io/badge/Release-v2.2.9-green.svg)](https://github.com/luxp1990/Vector/releases/tag/v2.2.9)
 
 Vector 是免费开源项目，采用 [MIT License](LICENSE)。版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 Vector is a free open-source project under the [MIT License](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for version history.
@@ -90,8 +90,8 @@ Vector is a free open-source project under the [MIT License](LICENSE). See [CHAN
 
 | 发布包 | 发布模式 | 运行环境要求 | 特点说明 |
 | :--- | :--- | :--- | :--- |
-| [`Vector-v2.2.8-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.8/Vector-v2.2.8-win-x64.zip) | **默认完整版** (`self-contained`) | 无需预装 .NET | 内置 .NET 8 运行时，开箱即用 |
-| [`Vector-v2.2.8-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.8/Vector-v2.2.8-win-x64-light.zip) | **轻量版** (`framework-dependent`) | 需预装 **.NET 8 Desktop Runtime (x64)** | 依赖系统运行时，体积显著更小 |
+| [`Vector-v2.2.9-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.9/Vector-v2.2.9-win-x64.zip) | **默认完整版** (`self-contained`) | 无需预装 .NET | 内置 .NET 8 运行时，开箱即用 |
+| [`Vector-v2.2.9-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.9/Vector-v2.2.9-win-x64-light.zip) | **轻量版** (`framework-dependent`) | 需预装 **.NET 8 Desktop Runtime (x64)** | 依赖系统运行时，体积显著更小 |
 
 轻量包从 **v2.2.0** 才有（`Vector-v2.2.0-win-x64-light.zip` 起）。v2.1.0 及更早的 Release 只有完整版，不存在 `v2.1.0-light` 这类文件。上面的 AI 安装 Prompt 使用 `Vector-v*-win-x64.zip` / `Vector-v*-win-x64-light.zip`，由最新 Release 的实际资产决定文件名。
 
@@ -324,8 +324,8 @@ Download the single-file portable package from [Releases](https://github.com/lux
 
 | Package | Publish Mode | Runtime Requirement | Notes |
 | :--- | :--- | :--- | :--- |
-| [`Vector-v2.2.8-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.8/Vector-v2.2.8-win-x64.zip) | **Default Full** (`self-contained`) | None | Bundles .NET 8 runtime; ready to run out of the box |
-| [`Vector-v2.2.8-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.8/Vector-v2.2.8-win-x64-light.zip) | **Light** (`framework-dependent`) | **.NET 8 Desktop Runtime (x64)** | Significantly smaller download size |
+| [`Vector-v2.2.9-win-x64.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.9/Vector-v2.2.9-win-x64.zip) | **Default Full** (`self-contained`) | None | Bundles .NET 8 runtime; ready to run out of the box |
+| [`Vector-v2.2.9-win-x64-light.zip`](https://github.com/luxp1990/Vector/releases/download/v2.2.9/Vector-v2.2.9-win-x64-light.zip) | **Light** (`framework-dependent`) | **.NET 8 Desktop Runtime (x64)** | Significantly smaller download size |
 
 Light packages start at **v2.2.0** (`Vector-v2.2.0-win-x64-light.zip`). v2.1.0 and earlier ship the full zip only — there is no `v2.1.0-light` asset. The AI install prompt uses `Vector-v*-win-x64.zip` / `Vector-v*-win-x64-light.zip` and takes the real filenames from the latest release.
 
