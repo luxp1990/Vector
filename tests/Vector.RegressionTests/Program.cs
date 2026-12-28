@@ -128,6 +128,93 @@ internal static class Program
         Group15ExportMasksMcpToken();
         Group16ShortcutDetection();
         Group17PreserveInlineArguments();
+        Task.Run(Group18CorruptConfigAndLogRotationAsync).GetAwaiter().GetResult();
+    }
+
+    // ── 组 18：损坏配置隔离与日志轮转 ───────────────────────────────────────
+    private static async Task Group18CorruptConfigAndLogRotationAsync()
+    {
+        Section("[组 18] 损坏配置隔离与日志轮转");
+
+        string dir = Path.Combine(Path.GetTempPath(), "VectorRegression-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var configPath = AppPaths.ConfigPathIn(dir);
+            const string broken = "{ \"Version\": 4, \"LocalShortcuts\": [ { \"Key\": \"Ctrl+Alt+A\" ";
+            await File.WriteAllTextAsync(configPath, broken);
+
+            var svc = new SettingsService(dir, exeDir: dir, appDataDir: dir);
+            var settings = await svc.LoadAsync();
+            var backups = Directory.GetFiles(dir, AppPaths.ConfigFileName + ".corrupt-*");
+
+            Check("18.1 损坏配置返回可用的默认设置",
+                settings != null && settings.LocalShortcuts.Count == 0,
+                "LoadAsync 未返回默认设置");
+            Check("18.2 原损坏文件已被隔离",
+                !File.Exists(configPath) && backups.Length == 1,
+                $"config 存在={File.Exists(configPath)} 备份数={backups.Length}");
+            Check("18.3 隔离备份内容与原文件一致",
+                backups.Length == 1 && (await File.ReadAllTextAsync(backups[0])) == broken,
+                "备份内容与原文件不一致");
+            Check("18.4 便携目录在隔离后留下 Vector.portable",
+                File.Exists(Path.Combine(dir, AppPaths.PortableMarkerFileName)),
+                "缺少 Vector.portable，下次启动可能离开便携目录");
+
+            var saved = await svc.SaveAsync(new AppSettings { Theme = "after-corrupt" });
+            Check("18.5 隔离后保存写入新配置且备份仍在",
+                saved && File.Exists(configPath) && File.Exists(backups[0]) &&
+                (await File.ReadAllTextAsync(backups[0])) == broken &&
+                (await svc.LoadAsync()).Theme == "after-corrupt",
+                "保存覆盖了隔离备份，或新配置未能读回");
+        }
+        finally
+        {
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); } catch { }
+        }
+
+        string missingDir = Path.Combine(Path.GetTempPath(), "VectorRegression-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(missingDir);
+        try
+        {
+            var svc = new SettingsService(missingDir);
+            var settings = await svc.LoadAsync();
+            Check("18.6 缺失配置返回默认值且不产生隔离文件",
+                settings != null &&
+                !File.Exists(AppPaths.ConfigPathIn(missingDir)) &&
+                Directory.GetFiles(missingDir, AppPaths.ConfigFileName + ".corrupt-*").Length == 0);
+        }
+        finally
+        {
+            try { if (Directory.Exists(missingDir)) Directory.Delete(missingDir, recursive: true); } catch { }
+        }
+
+        string logDir = Path.Combine(Path.GetTempPath(), "VectorRegression-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(logDir);
+        try
+        {
+            var svc = new SettingsService(logDir);
+            var logPath = AppPaths.LogPathIn(logDir);
+
+            await File.WriteAllTextAsync(logPath, new string('x', (int)SettingsService.MaxLogBytes));
+            await svc.LogAsync("未超限不轮转");
+            Check("18.7 日志未超过上限时不轮转",
+                File.Exists(logPath) && !File.Exists(logPath + ".1") &&
+                new FileInfo(logPath).Length > SettingsService.MaxLogBytes);
+
+            await File.WriteAllTextAsync(logPath, new string('x', (int)SettingsService.MaxLogBytes + 16));
+            await svc.LogAsync("触发轮转");
+            var fresh = new FileInfo(logPath);
+            Check("18.8 超过上限后产生 Vector.log.1", File.Exists(logPath + ".1"), "未找到 Vector.log.1");
+            Check("18.9 轮转后新日志已重置并写入新行",
+                fresh.Exists && fresh.Length < 4096 &&
+                (await File.ReadAllTextAsync(logPath)).Contains("触发轮转", StringComparison.Ordinal),
+                $"新日志大小={fresh.Length}");
+        }
+        finally
+        {
+            try { if (Directory.Exists(logDir)) Directory.Delete(logDir, recursive: true); } catch { }
+        }
     }
 
     private static void Group17PreserveInlineArguments()
