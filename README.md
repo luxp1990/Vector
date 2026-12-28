@@ -7,6 +7,9 @@
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D6.svg)](https://www.microsoft.com/windows)
 [![Release: v2.2.8](https://img.shields.io/badge/Release-v2.2.8-green.svg)](https://github.com/luxp1990/Vector/releases/tag/v2.2.8)
 
+Vector 是免费开源项目，采用 [MIT License](LICENSE)。版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+Vector is a free open-source project under the [MIT License](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for version history.
+
 ---
 
 <a id="中文说明"></a>
@@ -16,7 +19,31 @@
 
 > 如果你受够了每次打开常用工具都要在一堆图标和窗口里来回翻找，或者只是想把一段报错、一张参考图临时钉在屏幕最前面却要按好几步截图再贴图，不妨试试 **Vector**。
 
+### 目录
+
+- [为什么要写这个软件？](#为什么要写这个软件)
+- [快速开始](#快速开始)
+- [核心玩法：鼠标手势贴图](#核心玩法鼠标手势贴图)
+- [下载与使用](#下载与使用)
+- [核心特性](#核心特性)
+- [构建、测试与架构](#构建测试与架构)
+- [MCP 接入配置示例](#mcp-接入配置示例)
+- [开源协议](#开源协议)
+- [English](#english)
+
+<a id="快速开始"></a>
+
+### 快速开始
+
+1. 从 [Releases](https://github.com/luxp1990/Vector/releases) 下载单文件绿色版：完整版 `Vector-v*-win-x64.zip`（无需预装 .NET）或轻量版 `Vector-v*-win-x64-light.zip`（需 .NET 8 Desktop Runtime x64）。
+2. 解压后双击 `Vector.exe`。程序常驻系统托盘；配置与日志默认在 `%AppData%\Vector\`。若 exe 旁存在 `Vector.portable` 或 `config.json`，则改用便携模式，数据留在 exe 同目录。
+3. 首次建议以管理员身份运行——非提权进程收不到提权窗口的热键（UIPI 限制）。
+4. 主界面点「添加」，填目标路径与热键组合，保存后即可使用。
+5. 贴图：按住鼠标右键逆时针画一个方框后松开；也可用 `Ctrl+Alt+A` 框选，或 `Ctrl+Alt+S` 贴出剪贴板图片。
+
 ---
+
+<a id="为什么要写这个软件"></a>
 
 ### 💡 为什么要写这个软件？
 
@@ -36,6 +63,8 @@
 
 ---
 
+<a id="核心玩法鼠标手势贴图"></a>
+
 ### 🎯 核心玩法：鼠标手势贴图
 
 手势贴图是 Vector 最核心、也最顺手的功能——**全程只需要鼠标右键**：
@@ -52,6 +81,8 @@
 - **多屏与高分屏像素级对齐**：完整适配多显示器虚拟桌面与 125%~250% DPI 缩放，贴图原位严丝合缝，无 DWM 截屏残影。
 
 ---
+
+<a id="下载与使用"></a>
 
 ### 📦 下载与使用
 
@@ -121,6 +152,8 @@ Vector 内置命名管道 MCP 服务端（`Vector.Mcp`，仅限当前用户 SID�
 
 ---
 
+<a id="核心特性"></a>
+
 ### ✨ 核心特性
 
 - **⌨️ 全局快捷键管理**：
@@ -137,6 +170,8 @@ Vector 内置命名管道 MCP 服务端（`Vector.Mcp`，仅限当前用户 SID�
 
 ---
 
+<a id="构建测试与架构"></a>
+
 ### 🛠️ 构建、测试与架构
 
 #### 目录结构
@@ -150,7 +185,9 @@ Vector/
 ├─ Windows/                 贴图设置 / 轨迹层 / 框选层 / 贴图窗口
 ├─ Resources/               中英文词典、图标与演示动图
 ├─ Themes/                  Dark.xaml / Light.xaml / Styles.xaml
-└─ tests/                   run_all.py 与 Vector.RegressionTests 契约测试工程
+├─ tests/                   run_all.py 与 Vector.RegressionTests 契约测试工程
+├─ CHANGELOG.md             版本变更记录
+└─ LICENSE                  MIT
 ```
 
 #### 本地构建与发布
@@ -176,6 +213,8 @@ python tests\run_all.py
 
 ---
 
+<a id="mcp-接入配置示例"></a>
+
 ### 🤖 MCP 接入配置示例
 
 先启动 Vector 并在设置面板中开启 **MCP 命名管道服务**。当主程序未运行或未开启 MCP 时，`--mcp-bridge` 会输出 JSON-RPC 错误并退出。
@@ -200,61 +239,11 @@ python tests\run_all.py
 
 ---
 
-### 📄 开源协议与版本历史
+<a id="开源协议"></a>
 
-本项目采用 [MIT License](LICENSE) 开源协议。
+### 📄 开源协议
 
-- **v2.2.8** (2026-12-24)
-  - 切换便携模式后，本次运行的后续设置立即写到新目录；退出便携模式后不会重新生成旧配置。
-  - 热键编辑后恢复注册失败可以重试；导入被占用的全局热键时，不会留下旧绑定或阻塞本地快捷键。
-  - 贴图设置未能写入磁盘时，只提示本次运行生效，不再接着显示保存成功。
-- **v2.2.7** (2026-12-15)
-  - 全局热键在启动或系统恢复时注册失败（被占用）不再改写已保存的配置，冲突键会明确报告；设置保存失败（磁盘满/无写权限）不再假报成功，界面与 MCP 都会上报「仅内存生效」。
-  - 全局热键保存失败时注册、界面与配置文件三方一致回滚旧键，不再出现新键已生效而界面/配置显示旧键。
-  - MCP 删除快捷键/开关监听保存失败只通过 MCP 报错一次，不再先弹模态框阻塞响应、双重报错。
-  - 回归组 7 新增 7.2–7.11 锁定上述行为。
-- **v2.2.6** (2026-12-14)
-  - 快捷方式（.lnk）分类只看目标路径，不再把启动参数拼进路径判断：指向带参数的程序、文件、文件夹或 Internet 快捷方式时类型判定更准；.lnk 互相循环引用时也会收敛回退，不再无限递归。
-  - 启动参数解析保留引号：带空格路径的参数、末尾带引号的参数与显式空参数 `""` 原样保留，不再被剥掉。
-  - 新增回归测试组 16、17 锁定上述行为。
-- **v2.2.5** (2026-12-12)
-  - **安全修复**：主界面导出配置此前会把 MCP token 明文写进导出文件；现与 MCP `export_config` 共用脱敏，导出的 `McpToken` 为 `***`，导入 `***` 时保留当前令牌。旧版导出的配置文件含明文 token，建议升级并轮换 token。
-  - README 对齐已发布版本与下载包；CI 新增回归测试宿主（契约/单元层），组 15 锁定导出脱敏行为；图标脚本去掉本机绝对路径，图标重新生成（16/32/48/256 四档）。
-- **v2.2.4** (2026-12-03)
-  - 修复默认 Activate 策略在目标已运行时只激活旧窗口，导致新保存的工作目录和参数不生效。显式设置了工作目录时会按新目录新开实例；Toggle，以及未设置工作目录的快捷键，行为不变。
-  - 新增回归测试组 14，锁定上述判定。
-  - 从 2.1.0 直接升级还会带上 2.2.3 的热键录入修复。
-- **v2.2.3** (2026-12-03)
-  - 热键录入期间临时注销全部 Win32 热键。在添加/编辑框或全局热键框里按下已占用组合（如 `Ctrl+1`）不再触发旧绑定；离开录入框后按原样恢复。
-  - 录完已占用组合并离开录入框时立即提示冲突；保存时的冲突校验仍作兜底。
-  - 挂起期间若其他流程改了热键，恢复时跳过已失效条目，不留下无人管理的注册。
-- **v2.2.2** (2026-11-30)
-  - 修复托盘「以管理员身份重启」的竞态：新进程会轮询等待单例锁释放（最长 5 秒），不再因旧进程未退出而直接自退。
-  - 贴图热键新组合注册失败时恢复此前的注册，避免旧热键已被注销后快捷键失效。
-  - 新增手势生命周期与 MCP 权限矩阵两组回归测试。
-- **v2.2.1** (2026-11-29)
-  - 修复正在编辑快捷键时，MCP 在外部删除条目会导致保存写错条目或崩溃。
-  - MCP 工具权限不再在连接建立时冻结，运行中修改立即生效。
-  - 退出改为有界同步等待，避免清理尚未完成进程就已退出。
-  - 鼠标手势钩子安装失败后可以再次启动。
-  - 设置保存的序列化移入锁内，避免并发保存互相覆盖。
-  - 程序集版本号对齐到 2.2.1。
-- **v2.2.0** (2026-11-27)
-  - 从此版起 Release 同时提供完整版与轻量版单文件：`Vector-v2.2.0-win-x64.zip` 与 `Vector-v2.2.0-win-x64-light.zip`。轻量版（framework-dependent）归属本版。
-  - 同标签纳入响应式窄屏布局、独立设置面板（`SettingsOverlay`）、自定义滚动条，以及列表名称/路径双行展示。这些改动此前误记在 v2.1.0。
-- **v2.1.0** (2026-11-26)
-  - Release 资产只有自包含完整版 `Vector-v2.1.0-win-x64.zip`，没有轻量包。已发布说明只描述该绿色版。
-  - 本标签纳入简体中文 / English 界面，以及原生 MCP 命名管道与 `--mcp-bridge`（写操作和执行默认关闭）。
-- **v2.0.3** (2026-11-25)
-  - Release 说明只描述自包含绿色版 `Vector-v2.0.3-win-x64.zip`（无轻量包），没有另列功能清单。
-  - 同标签提交还包括：贴图总开关热键、启动/撤销/恢复前的热键自检、注册失败时保留原热键并显示 Win32 错误码、注销失败写日志、导入前校验热键，以及贴图注册结果、导入编辑状态、幽灵撤销、全局热键显示和侧栏长文案换行等修复；并用 GitHub Actions 发布绿色版。
-- **v2.0.2** (2026-11-19)
-  - 多显示器跨屏手势轨迹完整显示：放宽 `WM_GETMINMAXINFO`，窗口与画布覆盖整个虚拟屏幕。
-  - 框选或手势截图后原位贴图。
-  - 125%–250% DPI 下像素级对齐，并修复剪贴板贴图在高分屏上发糊。
-  - 用 `DwmFlush` 消除截屏残影，并加上单飞守卫与 250ms 超时。
-  - 快捷键框选遮罩覆盖整块虚拟屏幕；剪贴板贴图落到鼠标所在显示器的工作区中心。
-  - 仓库没有 v2.0.1 的 tag 或 GitHub Release，因此不把它列为已发布版本。此前 README 写的 2026-09-29「空闲手势遮罩误报 `QUNS_BUSY`」修复，包含在 v2.0.2 的初始开源提交里。v2.0.2 说明中的「2.0.1 → 2.0.2」只是相对更早构建的对照。
+本项目是免费开源软件，采用 [MIT License](LICENSE)。版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 
@@ -265,7 +254,30 @@ python tests\run_all.py
 
 > Tired of digging through desktop icons and cluttered windows just to launch your daily tools, or going through multiple shortcuts just to pin an error snippet or reference chart on top of your screen? Give **Vector** a try.
 
+### Table of Contents
+
+- [Why I Built Vector](#why-i-built-vector)
+- [Quick Start](#quick-start)
+- [Core Feature: Mouse Gesture Pinning](#core-feature-mouse-gesture-pinning)
+- [Download & Usage](#download--usage)
+- [Key Features](#key-features)
+- [Build, Test & Architecture](#build-test--architecture)
+- [MCP Client Configuration](#mcp-client-configuration)
+- [License](#license)
+
+<a id="quick-start"></a>
+
+### Quick Start
+
+1. Download a single-file portable build from [Releases](https://github.com/luxp1990/Vector/releases): full `Vector-v*-win-x64.zip` (no .NET install required) or light `Vector-v*-win-x64-light.zip` (needs .NET 8 Desktop Runtime x64).
+2. Extract and run `Vector.exe`. It stays in the system tray. Config and logs default to `%AppData%\Vector\`. If `Vector.portable` or `config.json` sits beside the exe, Vector uses portable mode and keeps data next to the executable.
+3. Running as Administrator is recommended on first launch — a non-elevated process cannot receive hotkeys aimed at elevated windows (UIPI).
+4. Click **Add** in the main window, fill in the target path and hotkey, then save.
+5. To pin: hold the right mouse button, draw a box counterclockwise, and release. You can also use `Ctrl+Alt+A` for region capture or `Ctrl+Alt+S` to pin a clipboard image.
+
 ---
+
+<a id="why-i-built-vector"></a>
 
 ### 💡 Why I Built Vector
 
@@ -285,6 +297,8 @@ Built natively on **.NET 8 (WPF) + WinForms NotifyIcon** as a single self-contai
 
 ---
 
+<a id="core-feature-mouse-gesture-pinning"></a>
+
 ### 🎯 Core Feature: Mouse Gesture Pinning
 
 Gesture pinning is Vector's signature workflow — **all you need is your right mouse button**:
@@ -301,6 +315,8 @@ Gesture pinning is Vector's signature workflow — **all you need is your right 
 - **Multi-monitor & HiDPI pixel alignment**: Full virtual-desktop support and crisp alignment under 125%–250% DPI scaling without DWM capture artifacts.
 
 ---
+
+<a id="download--usage"></a>
 
 ### 📦 Download & Usage
 
@@ -370,6 +386,8 @@ Summarize the install path, config/logs folder (`%AppData%\Vector\`), MCP setup 
 
 ---
 
+<a id="key-features"></a>
+
 ### ✨ Key Features
 
 - **⌨️ Global Hotkey Management**:
@@ -385,6 +403,8 @@ Summarize the install path, config/logs folder (`%AppData%\Vector\`), MCP setup 
   - Built-in named-pipe MCP server (`Vector.Mcp`, restricted to the current user SID) and `Vector.exe --mcp-bridge` stdio bridge. Disabled by default; write/execute tools require explicit opt-in and `McpToken` verification.
 
 ---
+
+<a id="build-test--architecture"></a>
 
 ### 🛠️ Build, Test & Architecture
 
@@ -410,6 +430,8 @@ python tests\run_all.py
 
 ---
 
+<a id="mcp-client-configuration"></a>
+
 ### 🤖 MCP Client Configuration
 
 Start Vector and enable **MCP** in the Settings panel. If Vector is not running or MCP is disabled, `--mcp-bridge` outputs a JSON-RPC error and exits cleanly.
@@ -434,19 +456,8 @@ Start Vector and enable **MCP** in the Settings panel. If Vector is not running 
 
 ---
 
-### 📄 License & Changelog
+<a id="license"></a>
 
-Licensed under the [MIT License](LICENSE).
+### 📄 License
 
-- **v2.2.8** (2026-12-24): Switching into or out of portable mode immediately sends subsequent settings writes to the new location. A global hotkey that fails to re-register after editing can be retried; importing an occupied hotkey no longer leaves the previous binding active or blocks local shortcuts. Pin settings now display only the save-failure notification when they take effect in memory only.
-- **v2.2.7** (2026-12-15): A global hotkey that fails to register at startup or after resume (already in use) no longer rewrites the saved preference, and the conflicting key is reported; settings save failures (full disk / no write permission) are no longer reported as success — the UI and MCP both surface them as active-in-memory-only. If saving a new global hotkey fails, registration, UI and config roll back to the old key consistently instead of the new key staying live while UI/config show the old one. MCP `delete_shortcut` / `set_listening` save failures are reported once through MCP, without a modal dialog blocking the response first. Regression group 7 checks 7.2-7.11 lock this in.
-- **v2.2.6** (2026-12-14): Shortcut (.lnk) classification now reads only the target path instead of appending launch arguments, so links to programs, files, folders, or Internet shortcuts that carry arguments are classified correctly, and cyclic .lnk references terminate with a fallback instead of recursing forever. Launch-argument parsing preserves quoting — quoted paths with spaces, a quoted final argument, and an explicit empty argument (`""`) are kept as written. Regression groups 16 and 17 lock this in.
-- **v2.2.5** (2026-12-12): **Security fix** — UI config export previously wrote the MCP token in plaintext into the exported file; it now shares the MCP `export_config` masking, exporting `McpToken` as `***`, and importing `***` keeps the current token. Config files exported by older versions contain the plaintext token; upgrading and rotating the token is recommended. README aligned with the published release and packages; CI now builds and runs the regression-test host (contract/unit layer), with group 15 locking the export-masking behavior; icon script no longer uses a machine-local absolute path and icons were regenerated (16/32/48/256).
-- **v2.2.4** (2026-12-03): Activate no longer short-circuits when a shortcut has a working directory, so a saved directory and arguments take effect by launching a new instance. Toggle, and shortcuts without a working directory, are unchanged. Regression group 14 locks the decision table. Upgrading from 2.1.0 also includes the 2.2.3 hotkey-capture fix.
-- **v2.2.3** (2026-12-03): While a hotkey capture box is focused, Win32 registrations are suspended, so pressing an already-assigned chord (such as `Ctrl+1`) no longer fires the old binding. Leaving the box restores them and reports a conflict immediately; save-time validation remains. Resume skips entries that changed during the suspend.
-- **v2.2.2** (2026-11-30): Elevated restart waits up to 5 seconds for the single-instance mutex instead of exiting while the old process still holds it. A failed pin-hotkey registration rolls back to the previous registration. New regression groups cover the gesture lifecycle and the MCP permission matrix.
-- **v2.2.1** (2026-11-29): Editing a shortcut no longer writes the wrong row or crashes when MCP deletes it externally. MCP tool permissions apply on the next call instead of freezing at connect time. Shutdown waits for cleanup with a bound. The gesture hook can be installed again after a failed install. Settings serialization happens under the save lock. Assembly version aligned to 2.2.1.
-- **v2.2.0** (2026-11-27): First release with both packages, `Vector-v2.2.0-win-x64.zip` and `Vector-v2.2.0-win-x64-light.zip`. The framework-dependent light build belongs here. The same tag also adds the responsive narrow layout, Settings overlay, custom scrollbars, and the two-line target name/path display (previously listed under v2.1.0).
-- **v2.1.0** (2026-11-26): Published asset is the self-contained `Vector-v2.1.0-win-x64.zip` only; there is no light package, and the release notes only describe that portable build. This tag includes the Simplified Chinese / English UI and the native MCP named-pipe server plus `--mcp-bridge` (write and execute off by default).
-- **v2.0.3** (2026-11-25): Release notes only describe the self-contained `Vector-v2.0.3-win-x64.zip` (no light package) and do not list a feature changelog. Commits in the tag also add the pin toggle hotkey, hotkey self-check before startup/undo/resume, preserving the previous hotkey and showing the Win32 error when registration fails, logging unregister failures, validating hotkeys before import, and fixes for pin registration result, import edit state, phantom undo, global hotkey display, and long sidebar labels, plus the GitHub Actions portable build.
-- **v2.0.2** (2026-11-19): Multi-monitor gesture traces cover the virtual screen (`WM_GETMINMAXINFO`), pins land on the captured rectangle, HiDPI alignment covers 125%–250% including clipboard pins, `DwmFlush` removes capture ghosts with a single-flight guard and a 250ms timeout, and the region overlay spans the virtual screen while clipboard pins center on the monitor under the cursor. There is no v2.0.1 tag or GitHub Release, so it is not listed as a published version. The idle-overlay `QUNS_BUSY` fix previously dated 2026-09-29 is in the v2.0.2 initial open-source commit. The note “2.0.1 → 2.0.2” only compares against an earlier build.
+Vector is free open-source software, licensed under the [MIT License](LICENSE). Version history lives in [CHANGELOG.md](CHANGELOG.md).
